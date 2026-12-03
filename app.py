@@ -235,6 +235,11 @@ def inject_custom_css() -> None:
             --accent-solid: #4f46e5;
             --border-subtle: rgba(148, 163, 184, 0.28);
         }
+        /* Prevent any horizontal overflow on mobile or desktop */
+        html, body, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
+            overflow-x: hidden !important;
+            max-width: 100% !important;
+        }
         /* Clean centered layout (leave room for Streamlit top toolbar) */
         .block-container {
             padding-top: 3.25rem !important;
@@ -243,10 +248,13 @@ def inject_custom_css() -> None:
         }
         @media (max-width: 768px) {
             .block-container {
-                padding-top: 2.4rem !important;
-                padding-bottom: 1.2rem !important;
-                padding-left: 0.75rem !important;
-                padding-right: 0.75rem !important;
+                padding-top: 2.0rem !important;
+                padding-bottom: 0.6rem !important;
+                padding-left: 0.65rem !important;
+                padding-right: 0.65rem !important;
+            }
+            [data-testid="stVerticalBlock"] {
+                gap: 0.45rem !important;
             }
             /* Keep top bar compact: language on row 1, quota + Clear side-by-side on row 2 */
             [data-testid="stHorizontalBlock"]:first-of-type {
@@ -255,7 +263,7 @@ def inject_custom_css() -> None:
                 flex-wrap: wrap !important;
                 align-items: center !important;
                 justify-content: space-between !important;
-                gap: 0.4rem !important;
+                gap: 0.35rem !important;
             }
             [data-testid="stHorizontalBlock"]:first-of-type > [data-testid="stColumn"]:nth-child(1) {
                 flex: 1 1 100% !important;
@@ -266,36 +274,78 @@ def inject_custom_css() -> None:
                 flex: 0 0 auto !important;
                 width: auto !important;
             }
+            .quota-pill {
+                height: 32px !important;
+                padding: 0 10px !important;
+                font-size: 0.75rem !important;
+            }
+            .st-key-top_clear_btn button,
+            .st-key-top_clear_btn button[data-testid="stBaseButton-primary"] {
+                min-height: 32px !important;
+                height: 32px !important;
+                padding: 0 0.65rem !important;
+            }
+            .st-key-top_clear_btn button p {
+                font-size: 0.76rem !important;
+            }
             .hero-card {
-                padding: 0.75rem 0.95rem !important;
-                margin: 0.25rem 0 0.6rem 0 !important;
+                padding: 0.55rem 0.8rem !important;
+                margin: 0.15rem 0 0.35rem 0 !important;
+                border-radius: 12px !important;
             }
             .hero-card h1 {
-                font-size: 1.15rem !important;
-                margin-bottom: 0.2rem !important;
+                font-size: 1.02rem !important;
+                margin-bottom: 0.15rem !important;
             }
             .hero-card p {
-                font-size: 0.78rem !important;
+                font-size: 0.73rem !important;
+                line-height: 1.3 !important;
+            }
+            h4 {
+                font-size: 0.88rem !important;
+                margin: 0.15rem 0 !important;
             }
             .stButton > button {
-                padding: 0.45rem 0.7rem !important;
-                min-height: 38px !important;
+                padding: 0.38rem 0.6rem !important;
+                min-height: 32px !important;
+                border-radius: 10px !important;
             }
             .stButton > button div,
             .stButton > button p {
-                font-size: 0.8rem !important;
-                line-height: 1.3 !important;
+                font-size: 0.74rem !important;
+                line-height: 1.25 !important;
             }
-            /* Compact modal on mobile so everything fits in 1 screen */
+            /* Compact modal by ~10-15% on mobile so everything fits comfortably in 1 screen */
+            [data-testid="stDialog"] > div {
+                padding: 0.4rem !important;
+            }
             [data-testid="stDialog"] [role="dialog"] {
-                padding: 0.75rem 0.9rem !important;
+                padding: 0.55rem 0.75rem !important;
+                max-width: 94vw !important;
+                max-height: 88dvh !important;
             }
             [data-testid="stDialog"] [data-testid="stVerticalBlock"] {
-                gap: 0.4rem !important;
+                gap: 0.28rem !important;
             }
             [data-testid="stDialog"] h2 {
-                font-size: 1.1rem !important;
+                font-size: 0.98rem !important;
                 margin-bottom: 0 !important;
+            }
+            [data-testid="stDialog"] p,
+            [data-testid="stDialog"] [data-testid="stCaptionContainer"] {
+                font-size: 0.72rem !important;
+                line-height: 1.3 !important;
+                margin-bottom: 0 !important;
+            }
+            [data-testid="stDialog"] .modal-disclaimer {
+                font-size: 0.68rem !important;
+                line-height: 1.28 !important;
+                padding: 0.35rem 0.5rem !important;
+                margin: 0.1rem 0 !important;
+            }
+            [data-testid="stDialog"] input {
+                padding: 0.35rem 0.6rem !important;
+                font-size: 0.8rem !important;
             }
         }
         /* Sleek quota pill (high contrast in both Light & Dark mode) */
