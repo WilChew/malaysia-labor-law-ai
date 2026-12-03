@@ -13,7 +13,11 @@ from google import genai
 from google.genai import types
 
 # --- Configuration ---
-MODEL_ID = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+DEFAULT_MODELS = [
+    "gemini-3.6-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-2.5-flash-lite",
+]
 COOLDOWN_SECONDS = 5
 MAX_QUESTIONS_PER_SESSION = 25
 
@@ -211,6 +215,64 @@ def build_contents(history: list[dict[str, str]], new_prompt: str) -> list[types
     return contents
 
 
+def get_model_chain() -> list[str]:
+    """Return ordered list of models to try (supports GEMINI_MODELS or GEMINI_MODEL override)."""
+    models_str = get_config("GEMINI_MODELS")
+    if models_str:
+        parsed = [m.strip() for m in models_str.split(",") if m.strip()]
+        if parsed:
+            return parsed
+    single = get_config("GEMINI_MODEL")
+    if single:
+        return [single] + [m for m in DEFAULT_MODELS if m != single]
+    return DEFAULT_MODELS
+
+
+def is_fallback_worthy(exc: Exception) -> bool:
+    """Only fall back on rate-limit, transient server, or model-availability errors."""
+    msg = str(exc).lower()
+    if any(k in msg for k in ("api_key_invalid", "permission_denied", "401", "403")):
+        return False
+    return any(
+        k in msg
+        for k in ("429", "resource_exhausted", "503", "unavailable", "404", "not_found", "500", "timeout", "overloaded")
+    )
+
+
+def generate_with_fallback(
+    client: genai.Client,
+    contents: list[types.Content],
+    store_name: str,
+) -> tuple[types.GenerateContentResponse, str]:
+    """Call Gemini File Search, automatically falling back across models on quota/availability errors."""
+    last_exc: Exception | None = None
+    for model_id in get_model_chain():
+        try:
+            response = client.models.generate_content(
+                model=model_id,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    system_instruction=SYSTEM_INSTRUCTION,
+                    temperature=0.2,
+                    tools=[
+                        types.Tool(
+                            file_search=types.FileSearch(
+                                file_search_store_names=[store_name]
+                            )
+                        )
+                    ],
+                ),
+            )
+            return response, model_id
+        except Exception as exc:
+            last_exc = exc
+            if not is_fallback_worthy(exc):
+                raise
+            continue
+    assert last_exc is not None
+    raise last_exc
+
+
 def check_rate_limit(t: dict) -> str | None:
     """Simple session-based rate limiter to protect free-tier API quota."""
     count = st.session_state.get("question_count", 0)
@@ -283,6 +345,8 @@ def main() -> None:
                 with st.expander(t["sources_label"]):
                     for src in msg["sources"]:
                         st.markdown(f"- `{src}`")
+                    if msg.get("model"):
+                        st.caption(f"Model: `{msg['model']}`")
 
     user_input = st.chat_input(t["chat_placeholder"])
     prompt = selected_sample or user_input
@@ -302,21 +366,7 @@ def main() -> None:
                 try:
                     client = get_genai_client(api_key)
                     contents = build_contents(st.session_state.messages[:-1], prompt)
-                    response = client.models.generate_content(
-                        model=MODEL_ID,
-                        contents=contents,
-                        config=types.GenerateContentConfig(
-                            system_instruction=SYSTEM_INSTRUCTION,
-                            temperature=0.2,
-                            tools=[
-                                types.Tool(
-                                    file_search=types.FileSearch(
-                                        file_search_store_names=[store_name]
-                                    )
-                                )
-                            ],
-                        ),
-                    )
+                    response, used_model = generate_with_fallback(client, contents, store_name)
                     answer = response.text or t["empty_answer"]
                     sources = extract_sources(response)
 
@@ -328,9 +378,10 @@ def main() -> None:
                         with st.expander(t["sources_label"]):
                             for src in sources:
                                 st.markdown(f"- `{src}`")
+                            st.caption(f"Model: `{used_model}`")
 
                     st.session_state.messages.append(
-                        {"role": "assistant", "content": answer, "sources": sources}
+                        {"role": "assistant", "content": answer, "sources": sources, "model": used_model}
                     )
                 except Exception as exc:
                     st.error(f"{t['error_prefix']}{exc}")
