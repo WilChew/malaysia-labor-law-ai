@@ -52,6 +52,7 @@ UI_TEXT: dict[str, dict] = {
         "page_title": "Malaysia Labor Law AI Assistant",
         "title": "⚖️ Malaysia Labor Law AI Assistant",
         "caption": "Based on official Malaysian Federal Legislation (8 Principal Acts + 5 Amendment Acts up to Dec 2026) | Supports EN / 中文 / BM",
+        "intro_desc": "AI-powered Q&A assistant covering 8 core Malaysian labor & social security laws (Employment Act 1955, Industrial Relations Act 1967, EPF, SOCSO, EIS, OSHA, Minimum Wages & Minimum Retirement Age) with 2022–2026 amendments.",
         "sidebar_scope_header": "📚 Covered Legislation",
         "sidebar_scope_body": """
 **Principal Acts:**
@@ -100,6 +101,7 @@ UI_TEXT: dict[str, dict] = {
         "page_title": "马来西亚劳工法令 AI 助手",
         "title": "⚖️ 马来西亚劳工法令 AI 助手",
         "caption": "基于马来西亚联邦法律官方文本（8 部主法令 + 5 部至 2026 年 12 月前修订案）| 支持中 / 英 / 马来语提问",
+        "intro_desc": "本网页为马来西亚劳工法令 AI 问答助手，收录 8 部核心劳工与社保法令（雇佣法、劳资关系法、EPF、SOCSO、EIS、OSHA、最低薪金理事会法、最低退休年龄法）及 2022–2026 年最新修订案，支持中/英/马来语提问与法条溯源。",
         "sidebar_scope_header": "📚 收录法令范围",
         "sidebar_scope_body": """
 **主法令 (Principal Acts):**
@@ -148,6 +150,7 @@ UI_TEXT: dict[str, dict] = {
         "page_title": "Pembantu AI Undang-Undang Buruh Malaysia",
         "title": "⚖️ Pembantu AI Undang-Undang Buruh Malaysia",
         "caption": "Berdasarkan Perundangan Persekutuan Malaysia rasmi (8 Akta Utama + 5 Akta Pindaan sehingga Dis 2026) | Menyokong BM / EN / 中文",
+        "intro_desc": "Pembantu soal jawab AI yang merangkumi 8 akta utama buruh & keselamatan sosial Malaysia (Akta Kerja 1955, Akta Perhubungan Perusahaan 1967, KWSP, PERKESO, SIP/EIS, OSHA, Gaji Minimum & Umur Persaraan Minimum) termasuk pindaan 2022–2026.",
         "sidebar_scope_header": "📚 Akta Yang Diliputi",
         "sidebar_scope_body": """
 **Akta Utama (Principal Acts):**
@@ -379,6 +382,10 @@ def open_verification_dialog() -> None:
     )
     st.session_state.ui_lang = lang
     t = UI_TEXT[lang]
+
+    st.markdown(f"**{t['title']}**")
+    st.caption(t["intro_desc"])
+    st.warning(t["disclaimer"])
 
     a = st.session_state.captcha_a
     b = st.session_state.captcha_b
