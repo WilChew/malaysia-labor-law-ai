@@ -1,5 +1,10 @@
 # ⚖️ Malaysia Labor Law AI Assistant
 
+[![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://malaysia-labor-law-ai-hcauzqstsn3ggyr87ffn9n.streamlit.app/)
+![Languages](https://img.shields.io/badge/Languages-EN%20%7C%20%E4%B8%AD%E6%96%87%20%7C%20BM-6366f1)
+![Legislation](https://img.shields.io/badge/Malaysian%20Acts-8%20Principal%20%2B%205%20Amendments-10b981)
+![Powered by Gemini](https://img.shields.io/badge/Powered%20by-Gemini%20File%20Search-4285F4)
+
 **[English](#english) | [中文说明](#中文说明)**
 
 ---
