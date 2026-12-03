@@ -6,7 +6,11 @@ Supports English (default), Chinese (中文), and Malay (Bahasa Melayu) UI & Q&A
 
 from __future__ import annotations
 
+from collections import deque
+from datetime import datetime, timezone, timedelta
 import os
+import random
+import threading
 import time
 import streamlit as st
 from google import genai
@@ -18,8 +22,12 @@ DEFAULT_MODELS = [
     "gemini-3.5-flash-lite",
     "gemini-2.5-flash-lite",
 ]
-COOLDOWN_SECONDS = 5
-MAX_QUESTIONS_PER_SESSION = 25
+COOLDOWN_SECONDS = 10
+MAX_QUESTIONS_PER_SESSION = 15
+MAX_INPUT_CHARS = 500
+GLOBAL_MAX_RPM = 10
+GLOBAL_MAX_RPD = 400
+MYT = timezone(timedelta(hours=8))
 
 SYSTEM_INSTRUCTION = """You are a specialized Malaysian Labor Law AI Assistant. You answer questions strictly based on the Malaysian federal legislation indexed in the File Search store (covering 8 Principal Acts and 5 subsequent Amendment Acts up to December 2026):
 1. Employment Act 1955 (Act 265) — updated as at 1 Aug 2023
@@ -78,6 +86,14 @@ UI_TEXT: dict[str, dict] = {
         "empty_answer": "No response was generated. Please try rephrasing your question.",
         "limit_reached": f"Session question limit ({MAX_QUESTIONS_PER_SESSION}) reached. Please refresh the page to continue.",
         "cooldown_msg": "Please wait {wait}s before asking another question.",
+        "too_long": f"Question is too long (max {MAX_INPUT_CHARS} characters). Please shorten it.",
+        "global_rpm": "Too many users asking at the moment. Please retry in {wait}s.",
+        "global_rpd": "Daily service quota has been reached. Please try again tomorrow.",
+        "captcha_title": "🔒 Quick Human Verification",
+        "captcha_prompt": "Please solve **{a} + {b} = ?** to start asking questions:",
+        "captcha_placeholder": "Enter the answer",
+        "captcha_btn": "Verify",
+        "captcha_err": "Incorrect answer. Please try again.",
         "error_prefix": "Request failed: ",
     },
     "中文": {
@@ -118,6 +134,14 @@ UI_TEXT: dict[str, dict] = {
         "empty_answer": "未生成有效回答，请尝试换一种问法。",
         "limit_reached": f"当前会话已达到提问上限（{MAX_QUESTIONS_PER_SESSION} 次），请刷新页面后继续。",
         "cooldown_msg": "提问过于频繁，请等待 {wait} 秒后再试。",
+        "too_long": f"问题字数过长（最多 {MAX_INPUT_CHARS} 字），请精简后再提问。",
+        "global_rpm": "当前咨询人数较多，请等待 {wait} 秒后再试。",
+        "global_rpd": "今日全站免费问答额度已达上限，请明天再试。",
+        "captcha_title": "🔒 轻量人机验证",
+        "captcha_prompt": "为防止脚本刷屏，请先计算 **{a} + {b} = ?** 后开始提问：",
+        "captcha_placeholder": "请输入计算结果",
+        "captcha_btn": "验证并开始",
+        "captcha_err": "答案不正确，请重试。",
         "error_prefix": "请求失败：",
     },
     "Bahasa Melayu": {
@@ -158,6 +182,14 @@ UI_TEXT: dict[str, dict] = {
         "empty_answer": "Tiada jawapan dijana. Sila cuba ubah soalan anda.",
         "limit_reached": f"Had soalan sesi ({MAX_QUESTIONS_PER_SESSION}) telah dicapai. Sila muat semula halaman untuk meneruskan.",
         "cooldown_msg": "Sila tunggu {wait} saat sebelum bertanya soalan seterusnya.",
+        "too_long": f"Soalan terlalu panjang (maksimum {MAX_INPUT_CHARS} aksara). Sila ringkaskan.",
+        "global_rpm": "Terlalu ramai pengguna bertanya buat masa ini. Sila cuba lagi dalam {wait} saat.",
+        "global_rpd": "Had kuota harian perkhidmatan telah dicapai. Sila cuba lagi esok.",
+        "captcha_title": "🔒 Pengesahan Manusia Ringkas",
+        "captcha_prompt": "Sila kira **{a} + {b} = ?** sebelum mula bertanya:",
+        "captcha_placeholder": "Masukkan jawapan",
+        "captcha_btn": "Sahkan",
+        "captcha_err": "Jawapan tidak tepat. Sila cuba lagi.",
         "error_prefix": "Permintaan gagal: ",
     },
 }
@@ -273,8 +305,54 @@ def generate_with_fallback(
     raise last_exc
 
 
-def check_rate_limit(t: dict) -> str | None:
-    """Simple session-based rate limiter to protect free-tier API quota."""
+class GlobalRateLimiter:
+    """Thread-safe server-wide RPM & RPD limiter shared across all sessions."""
+
+    def __init__(self, max_rpm: int, max_rpd: int) -> None:
+        self.max_rpm = max_rpm
+        self.max_rpd = max_rpd
+        self._lock = threading.Lock()
+        self._minute_window: deque[float] = deque()
+        self._day_str: str = self._today()
+        self._day_count: int = 0
+
+    @staticmethod
+    def _today() -> str:
+        return datetime.now(MYT).strftime("%Y-%m-%d")
+
+    def check_and_consume(self, t: dict) -> str | None:
+        now = time.time()
+        with self._lock:
+            today = self._today()
+            if today != self._day_str:
+                self._day_str = today
+                self._day_count = 0
+
+            if self._day_count >= self.max_rpd:
+                return t["global_rpd"]
+
+            while self._minute_window and now - self._minute_window[0] >= 60.0:
+                self._minute_window.popleft()
+
+            if len(self._minute_window) >= self.max_rpm:
+                wait = int(60.0 - (now - self._minute_window[0])) + 1
+                return t["global_rpm"].format(wait=max(wait, 1))
+
+            self._minute_window.append(now)
+            self._day_count += 1
+            return None
+
+
+@st.cache_resource
+def get_global_limiter() -> GlobalRateLimiter:
+    return GlobalRateLimiter(max_rpm=GLOBAL_MAX_RPM, max_rpd=GLOBAL_MAX_RPD)
+
+
+def check_rate_limit(t: dict, prompt: str) -> str | None:
+    """Enforce input length (TPM), per-session cooldown/cap, and global RPM/RPD."""
+    if len(prompt.strip()) > MAX_INPUT_CHARS:
+        return t["too_long"]
+
     count = st.session_state.get("question_count", 0)
     if count >= MAX_QUESTIONS_PER_SESSION:
         return t["limit_reached"]
@@ -284,7 +362,8 @@ def check_rate_limit(t: dict) -> str | None:
     if elapsed < COOLDOWN_SECONDS:
         wait = int(COOLDOWN_SECONDS - elapsed) + 1
         return t["cooldown_msg"].format(wait=wait)
-    return None
+
+    return get_global_limiter().check_and_consume(t)
 
 
 def main() -> None:
@@ -329,6 +408,34 @@ def main() -> None:
         st.session_state.question_count = 0
     if "last_ask_ts" not in st.session_state:
         st.session_state.last_ask_ts = 0.0
+    if "human_verified" not in st.session_state:
+        st.session_state.human_verified = False
+    if "captcha_a" not in st.session_state:
+        st.session_state.captcha_a = random.randint(1, 9)
+        st.session_state.captcha_b = random.randint(1, 9)
+
+    if not st.session_state.human_verified:
+        with st.container(border=True):
+            st.subheader(t["captcha_title"])
+            a = st.session_state.captcha_a
+            b = st.session_state.captcha_b
+            st.markdown(t["captcha_prompt"].format(a=a, b=b))
+            with st.form("human_check_form", clear_on_submit=True):
+                ans = st.text_input(
+                    "Answer",
+                    placeholder=t["captcha_placeholder"],
+                    label_visibility="collapsed",
+                )
+                submitted = st.form_submit_button(t["captcha_btn"], type="primary")
+                if submitted:
+                    if ans.strip().isdigit() and int(ans.strip()) == a + b:
+                        st.session_state.human_verified = True
+                        st.rerun()
+                    else:
+                        st.session_state.captcha_a = random.randint(1, 9)
+                        st.session_state.captcha_b = random.randint(1, 9)
+                        st.error(t["captcha_err"])
+        st.stop()
 
     selected_sample: str | None = None
     if not st.session_state.messages:
@@ -352,7 +459,7 @@ def main() -> None:
     prompt = selected_sample or user_input
 
     if prompt:
-        limit_err = check_rate_limit(t)
+        limit_err = check_rate_limit(t, prompt)
         if limit_err:
             st.warning(limit_err)
             st.stop()
