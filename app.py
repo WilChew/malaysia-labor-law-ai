@@ -19,6 +19,7 @@ import random
 import threading
 import time
 import streamlit as st
+import streamlit.components.v1 as components
 from google import genai
 from google.genai import types
 from streamlit_local_storage import LocalStorage
@@ -790,23 +791,28 @@ def save_local_history(local_s: LocalStorage) -> None:
 @st.dialog("🔒 Verification", dismissible=False)
 def open_verification_dialog() -> None:
     """Modal popup for quick math check before accessing the chat."""
-    lang = st.radio(
-        "Language / 语言 / Bahasa",
+    lang = st.segmented_control(
+        "Language",
         options=["English", "中文", "Bahasa Melayu"],
-        index=["English", "中文", "Bahasa Melayu"].index(st.session_state.get("ui_lang", "English")),
-        horizontal=True,
+        default=st.session_state.get("ui_lang", "English"),
         key="dialog_lang",
         label_visibility="collapsed",
-    )
+    ) or st.session_state.get("ui_lang", "English")
     st.session_state.ui_lang = lang
     t = UI_TEXT[lang]
 
+    disclaimer_html = t["disclaimer"].replace("**", "")
     st.markdown(
-        f'<div class="modal-intro"><strong>{t["title"]}</strong><br>{t["intro_desc"]}</div>',
+        f"""
+        <div class="modal-intro" style="margin-bottom: 8px;">
+            <strong>{t["title"]}</strong><br>{t["intro_desc"]}
+        </div>
+        <div class="modal-disclaimer" style="margin-top: 6px; margin-bottom: 8px;">
+            {disclaimer_html}
+        </div>
+        """,
         unsafe_allow_html=True,
     )
-    disclaimer_html = t["disclaimer"].replace("**", "")
-    st.markdown(f'<div class="modal-disclaimer">{disclaimer_html}</div>', unsafe_allow_html=True)
 
     a = st.session_state.captcha_a
     b = st.session_state.captcha_b
@@ -949,6 +955,28 @@ def main() -> None:
     if not st.session_state.human_verified:
         open_verification_dialog()
         return
+
+    # Keep initial empty-chat view scrolled to the very top (counteract st.chat_input auto-scroll)
+    if not st.session_state.messages and not prompt:
+        components.html(
+            """
+            <script>
+            (function() {
+                const scrollTop = () => {
+                    window.parent.scrollTo(0, 0);
+                    ['[data-testid="stMain"]', '[data-testid="stAppViewContainer"]', 'section.main'].forEach(sel => {
+                        const el = window.parent.document.querySelector(sel);
+                        if (el) el.scrollTop = 0;
+                    });
+                };
+                scrollTop();
+                setTimeout(scrollTop, 80);
+                setTimeout(scrollTop, 250);
+            })();
+            </script>
+            """,
+            height=0,
+        )
 
     if prompt:
         samples_placeholder.empty()
