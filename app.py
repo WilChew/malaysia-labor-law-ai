@@ -260,15 +260,45 @@ def inject_custom_css() -> None:
             font-weight: 500;
             white-space: nowrap;
         }
-        /* Widen sidebar on desktop */
+        /* Widen sidebar & tighten vertical spacing */
         @media (min-width: 769px) {
             [data-testid="stSidebar"] {
                 min-width: 320px !important;
                 max-width: 340px !important;
             }
         }
-        /* Align top-bar Clear button & style it red */
-        [data-testid="stHorizontalBlock"]:first-of-type .stButton > button {
+        [data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {
+            padding-top: 1.25rem !important;
+        }
+        [data-testid="stSidebar"] hr {
+            margin: 0.6rem 0 !important;
+        }
+        [data-testid="stSidebar"] ul {
+            margin-top: 0.25rem !important;
+            margin-bottom: 0.5rem !important;
+            padding-left: 1.1rem !important;
+        }
+        [data-testid="stSidebar"] li {
+            margin-bottom: 0.2rem !important;
+            font-size: 0.86rem !important;
+            line-height: 1.35 !important;
+        }
+        .sidebar-logo {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 1.02rem;
+            font-weight: 700;
+            line-height: 1.3;
+            color: #f8fafc;
+            padding: 0.45rem 0.65rem;
+            margin-bottom: 0.65rem;
+            border-radius: 10px;
+            background: rgba(99, 102, 241, 0.12);
+            border: 1px solid rgba(99, 102, 241, 0.3);
+        }
+        /* Style ONLY the top-right Clear button red & 38px tall */
+        .st-key-top_clear_btn button {
             min-height: 38px !important;
             height: 38px !important;
             padding: 0 0.85rem !important;
@@ -279,11 +309,11 @@ def inject_custom_css() -> None:
             border: 1px solid #ef4444 !important;
             color: #ffffff !important;
         }
-        [data-testid="stHorizontalBlock"]:first-of-type .stButton > button:hover {
+        .st-key-top_clear_btn button:hover {
             background: #b91c1c !important;
             border-color: #f87171 !important;
         }
-        [data-testid="stHorizontalBlock"]:first-of-type .stButton > button p {
+        .st-key-top_clear_btn button p {
             text-align: center !important;
             white-space: nowrap !important;
             color: #ffffff !important;
@@ -331,11 +361,12 @@ def inject_custom_css() -> None:
             background: rgba(99, 102, 241, 0.11);
             border-color: rgba(99, 102, 241, 0.28);
         }
-        /* Wrap sample question text cleanly without truncation */
+        /* Wrap sample question text cleanly without truncation or overflow */
         .stButton > button {
             border-radius: 12px !important;
-            padding: 0.7rem 0.95rem !important;
-            min-height: 44px;
+            padding: 0.75rem 0.95rem !important;
+            min-height: 54px;
+            height: auto !important;
             border: 1px solid var(--border-subtle) !important;
             background: rgba(30, 41, 59, 0.45) !important;
             transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.15s ease;
@@ -343,6 +374,7 @@ def inject_custom_css() -> None:
         .stButton > button div,
         .stButton > button p {
             white-space: normal !important;
+            word-break: break-word !important;
             overflow: visible !important;
             text-overflow: unset !important;
             text-align: left !important;
@@ -761,11 +793,15 @@ def main() -> None:
     store_name = get_config("FILE_SEARCH_STORE_NAME")
 
     with st.sidebar:
+        st.markdown(
+            '<div class="sidebar-logo">⚖️ Malaysia Labor Law AI Assistant</div>',
+            unsafe_allow_html=True,
+        )
         sidebar_quota_placeholder = st.empty()
         sidebar_quota_placeholder.markdown(render_quota_pill(rem_24h, limit_24h), unsafe_allow_html=True)
         st.caption(t["saved_hint"])
         st.divider()
-        st.header(t["sidebar_scope_header"])
+        st.markdown(f"**{t['sidebar_scope_header']}**")
         st.markdown(t["sidebar_scope_body"])
         st.divider()
         st.warning(t["disclaimer"])
