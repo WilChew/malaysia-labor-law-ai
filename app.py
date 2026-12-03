@@ -25,10 +25,11 @@ from streamlit_local_storage import LocalStorage
 
 # --- Configuration ---
 DEFAULT_MODELS = [
-    "gemini-3.6-flash",
     "gemini-3.5-flash-lite",
     "gemini-2.5-flash-lite",
+    "gemini-2.5-flash",
 ]
+REQUEST_TIMEOUT_MS = 25_000
 COOLDOWN_SECONDS = 10
 MAX_QUESTIONS_PER_SESSION = 15
 PER_CLIENT_MAX_24H = 15
@@ -306,7 +307,10 @@ def get_config(key: str) -> str:
 
 @st.cache_resource
 def get_genai_client(api_key: str) -> genai.Client:
-    return genai.Client(api_key=api_key)
+    return genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(timeout=REQUEST_TIMEOUT_MS),
+    )
 
 
 def get_model_chain() -> list[str]:
@@ -329,7 +333,20 @@ def is_fallback_worthy(exc: Exception) -> bool:
         return False
     return any(
         k in msg
-        for k in ("429", "resource_exhausted", "503", "unavailable", "404", "not_found", "500", "timeout", "overloaded")
+        for k in (
+            "429",
+            "resource_exhausted",
+            "503",
+            "504",
+            "unavailable",
+            "404",
+            "not_found",
+            "500",
+            "timeout",
+            "timed out",
+            "deadline",
+            "overloaded",
+        )
     )
 
 
@@ -647,7 +664,8 @@ def main() -> None:
     store_name = get_config("FILE_SEARCH_STORE_NAME")
 
     with st.sidebar:
-        st.info(t["quota_badge"].format(rem=rem_24h, limit=limit_24h))
+        sidebar_quota_placeholder = st.empty()
+        sidebar_quota_placeholder.info(t["quota_badge"].format(rem=rem_24h, limit=limit_24h))
         st.caption(t["saved_hint"])
         st.header(t["sidebar_scope_header"])
         st.markdown(t["sidebar_scope_body"])
@@ -702,6 +720,7 @@ def main() -> None:
 
         rem_after, limit_after = limiter.get_remaining_24h(client_id)
         quota_placeholder.info(t["quota_badge"].format(rem=rem_after, limit=limit_after))
+        sidebar_quota_placeholder.info(t["quota_badge"].format(rem=rem_after, limit=limit_after))
 
         st.session_state.messages.append({"role": "user", "content": prompt})
         with st.chat_message("user"):
