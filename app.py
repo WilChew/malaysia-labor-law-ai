@@ -1,7 +1,11 @@
 """
 Malaysian Labor Law AI Assistant (Streamlit + Gemini File Search)
 Covers 8 Principal Acts + 5 un-incorporated Amendment Acts up to December 2026.
-Supports English (default), Chinese (中文), and Malay (Bahasa Melayu) UI & Q&A.
+Features:
+- English (default), Chinese (中文), and Malay (Bahasa Melayu) UI & Q&A
+- Non-dismissible frosted-glass verification modal on entry
+- Browser localStorage chat history persistence (continue chatting after refresh)
+- Per-IP 24h limit (15 questions), global RPM/RPD protection, and auto model fallback
 """
 
 from __future__ import annotations
@@ -9,6 +13,7 @@ from __future__ import annotations
 from collections import deque
 from datetime import datetime, timezone, timedelta
 import hashlib
+import json
 import os
 import random
 import threading
@@ -16,6 +21,7 @@ import time
 import streamlit as st
 from google import genai
 from google.genai import types
+from streamlit_local_storage import LocalStorage
 
 # --- Configuration ---
 DEFAULT_MODELS = [
@@ -31,6 +37,8 @@ MAX_INPUT_CHARS = 500
 GLOBAL_MAX_RPM = 10
 GLOBAL_MAX_RPD = 400
 MYT = timezone(timedelta(hours=8))
+LOCAL_STORAGE_KEY = "my_labor_law_chat_v1"
+MAX_STORED_MESSAGES = 30
 
 SYSTEM_INSTRUCTION = """You are a specialized Malaysian Labor Law AI Assistant. You answer questions strictly based on the Malaysian federal legislation indexed in the File Search store (covering 8 Principal Acts and 5 subsequent Amendment Acts up to December 2026):
 1. Employment Act 1955 (Act 265) — updated as at 1 Aug 2023
@@ -54,7 +62,7 @@ UI_TEXT: dict[str, dict] = {
     "English": {
         "page_title": "Malaysia Labor Law AI Assistant",
         "title": "⚖️ Malaysia Labor Law AI Assistant",
-        "caption": "Based on official Malaysian Federal Legislation (8 Principal Acts + 5 Amendment Acts up to Dec 2026) | Supports EN / 中文 / BM",
+        "caption": "Official Malaysian Federal Legislation (8 Principal Acts + 5 Amendment Acts up to Dec 2026)",
         "intro_desc": "AI-powered Q&A assistant covering 8 core Malaysian labor & social security laws (Employment Act 1955, Industrial Relations Act 1967, EPF, SOCSO, EIS, OSHA, Minimum Wages & Minimum Retirement Age) with 2022–2026 amendments.",
         "sidebar_scope_header": "📚 Covered Legislation",
         "sidebar_scope_body": """
@@ -76,8 +84,9 @@ UI_TEXT: dict[str, dict] = {
 """,
         "disclaimer": "**Disclaimer**: For statutory reference and informational purposes only. This does not constitute formal legal advice. Please consult a qualified Malaysian lawyer or JTKSM for specific disputes.",
         "clear_btn": "🗑️ Clear Chat History",
+        "saved_hint": "💾 Chat history is saved locally in your browser",
         "missing_config": "Missing `GEMINI_API_KEY` or `FILE_SEARCH_STORE_NAME`. Please configure them in Streamlit Secrets or environment variables.",
-        "sample_header": "#### 💡 Try asking:",
+        "sample_header": "#### 💡 Quick Questions",
         "samples": [
             "How is overtime pay calculated under the Employment Act 1955, and who is eligible?",
             "What are the increased maximum penalties for employers under the OSHA 2022 Amendment (Act A1648)?",
@@ -94,11 +103,11 @@ UI_TEXT: dict[str, dict] = {
         "global_rpm": "Too many users asking at the moment. Please retry in {wait}s.",
         "global_rpd": "Daily service quota has been reached. Please try again tomorrow.",
         "client_limit_reached": f"Your IP/device has reached the 24-hour limit ({PER_CLIENT_MAX_24H} questions). Please try again later.",
-        "quota_badge": "📊 Remaining quota (24h): **{rem} / {limit}**",
+        "quota_badge": "📊 24h Quota: **{rem} / {limit}** left",
         "captcha_title": "🔒 Verification",
         "captcha_prompt": "Please complete this quick verification before starting the chat.\n\nSolve: **{a} + {b} = ?**",
         "captcha_placeholder": "Enter the answer",
-        "captcha_btn": "Verify",
+        "captcha_btn": "Verify & Enter Chat",
         "captcha_err": "Incorrect answer. Please try again.",
         "contact": "💬 **Contact / Feedback**: [GitHub (@WilChew)](https://github.com/WilChew) · [Submit Issue](https://github.com/WilChew/malaysia-labor-law-ai/issues)",
         "error_prefix": "Request failed: ",
@@ -106,7 +115,7 @@ UI_TEXT: dict[str, dict] = {
     "中文": {
         "page_title": "马来西亚劳工法令 AI 助手",
         "title": "⚖️ 马来西亚劳工法令 AI 助手",
-        "caption": "基于马来西亚联邦法律官方文本（8 部主法令 + 5 部至 2026 年 12 月前修订案）| 支持中 / 英 / 马来语提问",
+        "caption": "基于马来西亚联邦法律官方文本（8 部主法令 + 5 部至 2026 年 12 月前修订案）",
         "intro_desc": "本网页为马来西亚劳工法令 AI 问答助手，收录 8 部核心劳工与社保法令（雇佣法、劳资关系法、EPF、SOCSO、EIS、OSHA、最低薪金理事会法、最低退休年龄法）及 2022–2026 年最新修订案，支持中/英/马来语提问与法条溯源。",
         "sidebar_scope_header": "📚 收录法令范围",
         "sidebar_scope_body": """
@@ -127,9 +136,10 @@ UI_TEXT: dict[str, dict] = {
 - Act A1725 & A1796 (EIS 2024/2026)
 """,
         "disclaimer": "**免责声明**：本工具仅供法律条文检索与学习参考，不构成正式法律意见。具体劳资争议或合规决策，请咨询马来西亚执业律师或劳工局（JTKSM）。",
-        "clear_btn": "🗑️ 清空对话记录",
+        "clear_btn": "🗑️ 清空本地聊天记录",
+        "saved_hint": "💾 聊天记录已自动保存在您的浏览器本地，刷新可继续对话",
         "missing_config": "尚未配置 `GEMINI_API_KEY` 或 `FILE_SEARCH_STORE_NAME`。请在 Streamlit Secrets 或环境变量中配置后刷新。",
-        "sample_header": "#### 💡 试试这样问：",
+        "sample_header": "#### 💡 试试这样问",
         "samples": [
             "根据 Employment Act 1955，加班费（Overtime）怎么计算？哪些员工适用？",
             "OSHA 2022 修订案（Act A1648）生效后，雇主的最高罚款提高到了多少？",
@@ -146,11 +156,11 @@ UI_TEXT: dict[str, dict] = {
         "global_rpm": "当前咨询人数较多，请等待 {wait} 秒后再试。",
         "global_rpd": "今日全站免费问答额度已达上限，请明天再试。",
         "client_limit_reached": f"您当前的 IP/设备在 24 小时内已达到 {PER_CLIENT_MAX_24H} 次提问上限，请稍后再试。",
-        "quota_badge": "📊 24 小时剩余提问次数：**{rem} / {limit}**",
+        "quota_badge": "📊 24 小时剩余次数：**{rem} / {limit}**",
         "captcha_title": "🔒 人机验证",
         "captcha_prompt": "请先完成以下人机验证，验证后方可开始聊天。\n\n请计算：**{a} + {b} = ?**",
         "captcha_placeholder": "请输入计算结果",
-        "captcha_btn": "验证并开始",
+        "captcha_btn": "验证并开始聊天",
         "captcha_err": "答案不正确，请重试。",
         "contact": "💬 **联系作者 / 反馈**：[GitHub (@WilChew)](https://github.com/WilChew) · [提交问题 Issue](https://github.com/WilChew/malaysia-labor-law-ai/issues)",
         "error_prefix": "请求失败：",
@@ -158,7 +168,7 @@ UI_TEXT: dict[str, dict] = {
     "Bahasa Melayu": {
         "page_title": "Pembantu AI Undang-Undang Buruh Malaysia",
         "title": "⚖️ Pembantu AI Undang-Undang Buruh Malaysia",
-        "caption": "Berdasarkan Perundangan Persekutuan Malaysia rasmi (8 Akta Utama + 5 Akta Pindaan sehingga Dis 2026) | Menyokong BM / EN / 中文",
+        "caption": "Perundangan Persekutuan Malaysia Rasmi (8 Akta Utama + 5 Akta Pindaan sehingga Dis 2026)",
         "intro_desc": "Pembantu soal jawab AI yang merangkumi 8 akta utama buruh & keselamatan sosial Malaysia (Akta Kerja 1955, Akta Perhubungan Perusahaan 1967, KWSP, PERKESO, SIP/EIS, OSHA, Gaji Minimum & Umur Persaraan Minimum) termasuk pindaan 2022–2026.",
         "sidebar_scope_header": "📚 Akta Yang Diliputi",
         "sidebar_scope_body": """
@@ -180,8 +190,9 @@ UI_TEXT: dict[str, dict] = {
 """,
         "disclaimer": "**Penafian**: Untuk tujuan rujukan perundangan dan maklumat sahaja. Ia bukan nasihat guaman rasmi. Sila rujuk peguam bertauliah atau JTKSM untuk pertikaian khusus.",
         "clear_btn": "🗑️ Padam Sejarah Perbualan",
+        "saved_hint": "💾 Sejarah perbualan disimpan secara tempatan dalam pelayar anda",
         "missing_config": "`GEMINI_API_KEY` atau `FILE_SEARCH_STORE_NAME` belum ditetapkan dalam Streamlit Secrets atau pembolehubah persekitaran.",
-        "sample_header": "#### 💡 Cuba tanya:",
+        "sample_header": "#### 💡 Soalan Pantas",
         "samples": [
             "Bagaimanakah bayaran kerja lebih masa (overtime) dikira di bawah Akta Kerja 1955 dan siapa yang layak?",
             "Apakah penalti maksimum baharu bagi majikan di bawah Pindaan OSHA 2022 (Akta A1648)?",
@@ -198,16 +209,89 @@ UI_TEXT: dict[str, dict] = {
         "global_rpm": "Terlalu ramai pengguna bertanya buat masa ini. Sila cuba lagi dalam {wait} saat.",
         "global_rpd": "Had kuota harian perkhidmatan telah dicapai. Sila cuba lagi esok.",
         "client_limit_reached": f"IP/peranti anda telah mencapai had 24 jam ({PER_CLIENT_MAX_24H} soalan). Sila cuba lagi nanti.",
-        "quota_badge": "📊 Baki had soalan (24 jam): **{rem} / {limit}**",
+        "quota_badge": "📊 Baki Had (24 jam): **{rem} / {limit}**",
         "captcha_title": "🔒 Pengesahan",
         "captcha_prompt": "Sila lengkapkan pengesahan ringkas ini sebelum memulakan perbualan.\n\nKira: **{a} + {b} = ?**",
         "captcha_placeholder": "Masukkan jawapan",
-        "captcha_btn": "Sahkan",
+        "captcha_btn": "Sahkan & Mula",
         "captcha_err": "Jawapan tidak tepat. Sila cuba lagi.",
         "contact": "💬 **Hubungi / Maklum Balas**: [GitHub (@WilChew)](https://github.com/WilChew) · [Laporkan Isu](https://github.com/WilChew/malaysia-labor-law-ai/issues)",
         "error_prefix": "Permintaan gagal: ",
     },
 }
+
+
+def inject_custom_css() -> None:
+    """Apply modern chat layout styling and frosted-glass modal backdrop."""
+    st.markdown(
+        """
+        <style>
+        /* Clean container spacing */
+        .block-container {
+            padding-top: 2rem !important;
+            padding-bottom: 3rem !important;
+            max-width: 820px !important;
+        }
+        /* Header card */
+        .hero-card {
+            background: linear-gradient(135deg, rgba(30, 41, 59, 0.72), rgba(15, 23, 42, 0.85));
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            border-radius: 16px;
+            padding: 1.25rem 1.4rem;
+            margin-bottom: 1rem;
+        }
+        .hero-card h1 {
+            font-size: 1.65rem !important;
+            margin: 0 0 0.35rem 0 !important;
+            line-height: 1.3 !important;
+        }
+        .hero-card p {
+            margin: 0 !important;
+            opacity: 0.82;
+            font-size: 0.92rem;
+        }
+        /* Chat bubbles */
+        [data-testid="stChatMessage"] {
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            border-radius: 14px;
+            padding: 0.9rem 1.1rem;
+            margin-bottom: 0.75rem;
+            background-color: rgba(30, 41, 59, 0.35);
+        }
+        /* Sample question buttons */
+        .stButton > button {
+            border-radius: 12px !important;
+            text-align: left !important;
+            padding: 0.65rem 0.9rem !important;
+            border: 1px solid rgba(148, 163, 184, 0.24) !important;
+            transition: border-color 0.2s ease, transform 0.15s ease;
+        }
+        .stButton > button:hover {
+            border-color: rgba(248, 113, 113, 0.7) !important;
+            transform: translateY(-1px);
+        }
+        /* Frosted-glass transparent modal backdrop & centered non-dismissible dialog */
+        [data-testid="stDialog"] {
+            background-color: rgba(15, 23, 42, 0.48) !important;
+            backdrop-filter: blur(14px) saturate(140%) !important;
+            -webkit-backdrop-filter: blur(14px) saturate(140%) !important;
+        }
+        [data-testid="stDialog"] > div {
+            align-items: center !important;
+            justify-content: center !important;
+        }
+        [data-testid="stDialog"] [role="dialog"] {
+            border-radius: 18px !important;
+            border: 1px solid rgba(255, 255, 255, 0.16) !important;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55) !important;
+        }
+        [data-testid="stDialog"] button[aria-label="Close"] {
+            display: none !important;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 def get_config(key: str) -> str:
@@ -223,43 +307,6 @@ def get_config(key: str) -> str:
 @st.cache_resource
 def get_genai_client(api_key: str) -> genai.Client:
     return genai.Client(api_key=api_key)
-
-
-def extract_sources(response: types.GenerateContentResponse) -> list[str]:
-    """Extract unique document titles from Gemini File Search grounding metadata."""
-    sources: list[str] = []
-    seen: set[str] = set()
-    try:
-        candidates = response.candidates or []
-        if not candidates:
-            return sources
-        grounding = candidates[0].grounding_metadata
-        if not grounding or not grounding.grounding_chunks:
-            return sources
-        for chunk in grounding.grounding_chunks:
-            ctx = getattr(chunk, "retrieved_context", None)
-            if ctx and getattr(ctx, "title", None):
-                title = ctx.title.strip()
-                if title not in seen:
-                    seen.add(title)
-                    sources.append(title)
-    except Exception:
-        pass
-    return sources
-
-
-def build_contents(history: list[dict[str, str]], new_prompt: str) -> list[types.Content]:
-    """Convert recent chat history + new user prompt into Gemini Content objects."""
-    contents: list[types.Content] = []
-    for msg in history[-12:]:
-        role = "user" if msg["role"] == "user" else "model"
-        contents.append(
-            types.Content(role=role, parts=[types.Part.from_text(text=msg["content"])])
-        )
-    contents.append(
-        types.Content(role="user", parts=[types.Part.from_text(text=new_prompt)])
-    )
-    return contents
 
 
 def get_model_chain() -> list[str]:
@@ -320,6 +367,43 @@ def generate_with_fallback(
     raise last_exc
 
 
+def extract_sources(response: types.GenerateContentResponse) -> list[str]:
+    """Extract unique document titles from Gemini File Search grounding metadata."""
+    sources: list[str] = []
+    seen: set[str] = set()
+    try:
+        candidates = response.candidates or []
+        if not candidates:
+            return sources
+        grounding = candidates[0].grounding_metadata
+        if not grounding or not grounding.grounding_chunks:
+            return sources
+        for chunk in grounding.grounding_chunks:
+            ctx = getattr(chunk, "retrieved_context", None)
+            if ctx and getattr(ctx, "title", None):
+                title = ctx.title.strip()
+                if title not in seen:
+                    seen.add(title)
+                    sources.append(title)
+    except Exception:
+        pass
+    return sources
+
+
+def build_contents(history: list[dict[str, str]], new_prompt: str) -> list[types.Content]:
+    """Convert recent chat history + new user prompt into Gemini Content objects."""
+    contents: list[types.Content] = []
+    for msg in history[-12:]:
+        role = "user" if msg["role"] == "user" else "model"
+        contents.append(
+            types.Content(role=role, parts=[types.Part.from_text(text=msg["content"])])
+        )
+    contents.append(
+        types.Content(role="user", parts=[types.Part.from_text(text=new_prompt)])
+    )
+    return contents
+
+
 def get_client_id() -> str:
     """Identify caller by IP address (or browser fingerprint fallback)."""
     try:
@@ -371,8 +455,7 @@ class GlobalRateLimiter:
         now = time.time()
         with self._lock:
             q = self._prune_client(client_id, now)
-            used = len(q)
-            return max(0, self.max_client_24h - used), self.max_client_24h
+            return max(0, self.max_client_24h - len(q)), self.max_client_24h
 
     def check_and_consume(self, client_id: str, t: dict) -> str | None:
         now = time.time()
@@ -429,6 +512,36 @@ def check_rate_limit(t: dict, prompt: str, client_id: str) -> str | None:
     return get_global_limiter().check_and_consume(client_id, t)
 
 
+def sync_local_history(local_s: LocalStorage) -> None:
+    """Load chat history from browser localStorage once available."""
+    if st.session_state.get("history_loaded"):
+        return
+    try:
+        raw = local_s.getItem(LOCAL_STORAGE_KEY)
+        if raw is None:
+            return
+        parsed = json.loads(raw) if isinstance(raw, str) else raw
+        if isinstance(parsed, list):
+            st.session_state.messages = [
+                m for m in parsed if isinstance(m, dict) and "role" in m and "content" in m
+            ][-MAX_STORED_MESSAGES:]
+        st.session_state.history_loaded = True
+    except Exception:
+        st.session_state.history_loaded = True
+
+
+def save_local_history(local_s: LocalStorage) -> None:
+    """Persist recent chat messages to browser localStorage."""
+    try:
+        payload = json.dumps(
+            st.session_state.messages[-MAX_STORED_MESSAGES:],
+            ensure_ascii=False,
+        )
+        local_s.setItem(LOCAL_STORAGE_KEY, payload)
+    except Exception:
+        pass
+
+
 @st.dialog("🔒 Verification / 验证 / Pengesahan", dismissible=False)
 def open_verification_dialog() -> None:
     """Modal popup for quick math check before accessing the chat."""
@@ -474,6 +587,7 @@ def main() -> None:
         page_icon="⚖️",
         layout="centered",
     )
+    inject_custom_css()
 
     if "ui_lang" not in st.session_state:
         st.session_state.ui_lang = "English"
@@ -482,63 +596,70 @@ def main() -> None:
     if "captcha_a" not in st.session_state:
         st.session_state.captcha_a = random.randint(1, 9)
         st.session_state.captcha_b = random.randint(1, 9)
+    if "messages" not in st.session_state:
+        st.session_state.messages = []
+    if "history_loaded" not in st.session_state:
+        st.session_state.history_loaded = False
+    if "question_count" not in st.session_state:
+        st.session_state.question_count = 0
+    if "last_ask_ts" not in st.session_state:
+        st.session_state.last_ask_ts = 0.0
 
-    if not st.session_state.human_verified:
-        st.markdown(
-            """
-            <style>
-            [data-testid="stSidebar"], [data-testid="stHeader"], #MainMenu, footer {
-                display: none !important;
-            }
-            [data-testid="stDialog"] {
-                background-color: rgba(14, 17, 23, 0.96) !important;
-                backdrop-filter: blur(8px);
-            }
-            [data-testid="stDialog"] > div {
-                align-items: center !important;
-                justify-content: center !important;
-            }
-            [data-testid="stDialog"] button[aria-label="Close"] {
-                display: none !important;
-            }
-            </style>
-            """,
-            unsafe_allow_html=True,
-        )
-        open_verification_dialog()
-        return
-
-    # Language selector at the top (defaults to English, synced with dialog selection)
-    lang = st.radio(
-        "Language / 语言 / Bahasa",
-        options=["English", "中文", "Bahasa Melayu"],
-        index=["English", "中文", "Bahasa Melayu"].index(st.session_state.ui_lang),
-        horizontal=True,
-        key="main_lang",
-    )
-    st.session_state.ui_lang = lang
-    t = UI_TEXT[lang]
-
-    st.title(t["title"])
-    st.caption(t["caption"])
+    local_s = LocalStorage()
+    sync_local_history(local_s)
 
     client_id = get_client_id()
     limiter = get_global_limiter()
     rem_24h, limit_24h = limiter.get_remaining_24h(client_id)
-    quota_placeholder = st.empty()
-    quota_placeholder.info(t["quota_badge"].format(rem=rem_24h, limit=limit_24h))
+
+    lang = st.session_state.ui_lang
+    t = UI_TEXT[lang]
+
+    # Top bar: Language switcher + 24h Quota badge
+    top_col1, top_col2 = st.columns([1.4, 1.0], vertical_alignment="center")
+    with top_col1:
+        lang = st.radio(
+            "Language / 语言 / Bahasa",
+            options=["English", "中文", "Bahasa Melayu"],
+            index=["English", "中文", "Bahasa Melayu"].index(st.session_state.ui_lang),
+            horizontal=True,
+            key="main_lang",
+            label_visibility="collapsed",
+        )
+        st.session_state.ui_lang = lang
+        t = UI_TEXT[lang]
+    with top_col2:
+        quota_placeholder = st.empty()
+        quota_placeholder.info(t["quota_badge"].format(rem=rem_24h, limit=limit_24h))
+
+    # Hero Header Card (visible softly behind frosted-glass modal, crisp after verification)
+    st.markdown(
+        f"""
+        <div class="hero-card">
+            <h1>{t['title']}</h1>
+            <p>{t['caption']}</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     api_key = get_config("GEMINI_API_KEY")
     store_name = get_config("FILE_SEARCH_STORE_NAME")
 
     with st.sidebar:
         st.info(t["quota_badge"].format(rem=rem_24h, limit=limit_24h))
+        st.caption(t["saved_hint"])
         st.header(t["sidebar_scope_header"])
         st.markdown(t["sidebar_scope_body"])
         st.divider()
         st.warning(t["disclaimer"])
         if st.button(t["clear_btn"], use_container_width=True):
             st.session_state.messages = []
+            st.session_state.history_loaded = True
+            try:
+                local_s.setItem(LOCAL_STORAGE_KEY, "[]")
+            except Exception:
+                pass
             st.rerun()
         st.divider()
         st.markdown(t["contact"])
@@ -546,13 +667,6 @@ def main() -> None:
     if not api_key or not store_name:
         st.error(t["missing_config"])
         st.stop()
-
-    if "messages" not in st.session_state:
-        st.session_state.messages = []
-    if "question_count" not in st.session_state:
-        st.session_state.question_count = 0
-    if "last_ask_ts" not in st.session_state:
-        st.session_state.last_ask_ts = 0.0
 
     selected_sample: str | None = None
     if not st.session_state.messages:
@@ -574,6 +688,11 @@ def main() -> None:
 
     user_input = st.chat_input(t["chat_placeholder"])
     prompt = selected_sample or user_input
+
+    # Show frosted-glass modal over the redesigned UI until verified
+    if not st.session_state.human_verified:
+        open_verification_dialog()
+        return
 
     if prompt:
         limit_err = check_rate_limit(t, prompt, client_id)
@@ -610,6 +729,7 @@ def main() -> None:
                     st.session_state.messages.append(
                         {"role": "assistant", "content": answer, "sources": sources, "model": used_model}
                     )
+                    save_local_history(local_s)
                 except Exception as exc:
                     st.error(f"{t['error_prefix']}{exc}")
 
