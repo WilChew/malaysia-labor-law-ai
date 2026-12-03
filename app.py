@@ -238,9 +238,9 @@ def inject_custom_css() -> None:
             --border-subtle: rgba(148, 163, 184, 0.18);
             --text-muted: #94a3b8;
         }
-        /* Clean centered layout */
+        /* Clean centered layout (leave room for Streamlit top toolbar) */
         .block-container {
-            padding-top: 1.5rem !important;
+            padding-top: 3.25rem !important;
             padding-bottom: 3rem !important;
             max-width: 860px !important;
         }
@@ -248,8 +248,10 @@ def inject_custom_css() -> None:
         .quota-pill {
             display: inline-flex;
             align-items: center;
+            justify-content: center;
+            height: 38px;
             gap: 7px;
-            padding: 6px 13px;
+            padding: 0 14px;
             border-radius: 999px;
             background: var(--accent-soft);
             border: 1px solid var(--accent-border);
@@ -257,6 +259,19 @@ def inject_custom_css() -> None:
             font-size: 0.83rem;
             font-weight: 500;
             white-space: nowrap;
+        }
+        /* Align top-bar Clear button with segmented control & quota pill */
+        [data-testid="stHorizontalBlock"]:first-of-type .stButton > button {
+            min-height: 38px !important;
+            height: 38px !important;
+            padding: 0 0.85rem !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+        }
+        [data-testid="stHorizontalBlock"]:first-of-type .stButton > button p {
+            text-align: center !important;
+            white-space: nowrap !important;
         }
         .quota-dot {
             width: 7px;
