@@ -260,7 +260,14 @@ def inject_custom_css() -> None:
             font-weight: 500;
             white-space: nowrap;
         }
-        /* Align top-bar Clear button with segmented control & quota pill */
+        /* Widen sidebar on desktop */
+        @media (min-width: 769px) {
+            [data-testid="stSidebar"] {
+                min-width: 320px !important;
+                max-width: 340px !important;
+            }
+        }
+        /* Align top-bar Clear button & style it red */
         [data-testid="stHorizontalBlock"]:first-of-type .stButton > button {
             min-height: 38px !important;
             height: 38px !important;
@@ -268,10 +275,18 @@ def inject_custom_css() -> None:
             display: inline-flex !important;
             align-items: center !important;
             justify-content: center !important;
+            background: rgba(220, 38, 38, 0.88) !important;
+            border: 1px solid #ef4444 !important;
+            color: #ffffff !important;
+        }
+        [data-testid="stHorizontalBlock"]:first-of-type .stButton > button:hover {
+            background: #b91c1c !important;
+            border-color: #f87171 !important;
         }
         [data-testid="stHorizontalBlock"]:first-of-type .stButton > button p {
             text-align: center !important;
             white-space: nowrap !important;
+            color: #ffffff !important;
         }
         .quota-dot {
             width: 7px;
@@ -325,8 +340,11 @@ def inject_custom_css() -> None:
             background: rgba(30, 41, 59, 0.45) !important;
             transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.15s ease;
         }
+        .stButton > button div,
         .stButton > button p {
             white-space: normal !important;
+            overflow: visible !important;
+            text-overflow: unset !important;
             text-align: left !important;
             line-height: 1.45 !important;
             font-size: 0.88rem !important;
