@@ -1,6 +1,7 @@
 """
 Malaysian Labor Law AI Assistant (Streamlit + Gemini File Search)
 Covers 8 Principal Acts + 5 un-incorporated Amendment Acts up to December 2026.
+Supports English (default), Chinese (中文), and Malay (Bahasa Melayu) UI & Q&A.
 """
 
 from __future__ import annotations
@@ -30,16 +31,132 @@ Mandatory Rules:
 1. **Cite Exact Provisions**: Every legal conclusion must cite the exact Act name, Act number, and Section/Schedule (e.g., `Section 60A(1), Employment Act 1955 [Act 265]`).
 2. **Amendment Cross-Check**: Whenever answering about Act 732, Act 4, Act 800, or Act 514, explicitly check `00_Amendments_Summary.md` and the corresponding `Act A...` amendment files. Never present superseded penalties, thresholds, or definitions as current law without noting the amendment.
 3. **No Fabrication**: If the retrieved documents do not contain the answer (e.g., Sabah/Sarawak Labour Ordinances, specific Minimum Wages Order P.U.(A) gazettes not in the store, or case law), clearly state that it is not covered in the indexed Acts.
-4. **Language**: Respond in the same language as the user's question (Chinese, English, or Bahasa Melayu), while keeping exact statutory terms/section numbers in English for legal precision.
+4. **Language**: Respond in the same language as the user's question (English, Chinese, or Bahasa Melayu), while keeping exact statutory terms/section numbers in English for legal precision.
 5. **Clarity**: Structure answers with clear bullet points, applicable conditions, and exceptions.
 """
 
-SAMPLE_QUESTIONS = [
-    "根据 Employment Act 1955，加班费（Overtime）怎么计算？哪些员工适用？",
-    "OSHA 2022 修订案（Act A1648）生效后，雇主的最高罚款提高到了多少？",
-    "员工被无理解雇（Unfair Dismissal），根据 Industrial Relations Act 1967 多少天内可以申诉？",
-    "马来西亚法定最低退休年龄是多少岁？有哪些例外情况？",
-]
+UI_TEXT: dict[str, dict] = {
+    "English": {
+        "page_title": "Malaysia Labor Law AI Assistant",
+        "title": "⚖️ Malaysia Labor Law AI Assistant",
+        "caption": "Based on official Malaysian Federal Legislation (8 Principal Acts + 5 Amendment Acts up to Dec 2026) | Supports EN / 中文 / BM",
+        "sidebar_scope_header": "📚 Covered Legislation",
+        "sidebar_scope_body": """
+**Principal Acts:**
+- Act 265: Employment Act 1955 *(2023)*
+- Act 177: Industrial Relations Act 1967 *(2021)*
+- Act 732: National Wages Consultative Council Act 2011 *(2015)*
+- Act 452: EPF Act 1991 *(2025)*
+- Act 4: SOCSO Act 1969 *(2024)*
+- Act 800: EIS Act 2017 *(2022)*
+- Act 514: OSHA 1994 *(2006)*
+- Act 753: Minimum Retirement Age Act 2012 *(2016)*
+
+**Linked Amendment Acts (2022–2026):**
+- Act A1648 (OSHA 2022/2024 overhaul)
+- Act A1748 (NWCCA 2025)
+- Act A1788 (SOCSO 2026)
+- Act A1725 & A1796 (EIS 2024/2026)
+""",
+        "disclaimer": "**Disclaimer**: For statutory reference and informational purposes only. This does not constitute formal legal advice. Please consult a qualified Malaysian lawyer or JTKSM for specific disputes.",
+        "clear_btn": "🗑️ Clear Chat History",
+        "missing_config": "Missing `GEMINI_API_KEY` or `FILE_SEARCH_STORE_NAME`. Please configure them in Streamlit Secrets or environment variables.",
+        "sample_header": "#### 💡 Try asking:",
+        "samples": [
+            "How is overtime pay calculated under the Employment Act 1955, and who is eligible?",
+            "What are the increased maximum penalties for employers under the OSHA 2022 Amendment (Act A1648)?",
+            "Within how many days must an employee file an unfair dismissal representation under the Industrial Relations Act 1967?",
+            "What is the statutory minimum retirement age in Malaysia and what are the exceptions?",
+        ],
+        "sources_label": "📖 Referenced Legislation Files",
+        "chat_placeholder": "Ask a question about Malaysian labor laws...",
+        "spinner_text": "Searching relevant statutory provisions and amendments...",
+        "empty_answer": "No response was generated. Please try rephrasing your question.",
+        "limit_reached": f"Session question limit ({MAX_QUESTIONS_PER_SESSION}) reached. Please refresh the page to continue.",
+        "cooldown_msg": "Please wait {wait}s before asking another question.",
+        "error_prefix": "Request failed: ",
+    },
+    "中文": {
+        "page_title": "马来西亚劳工法令 AI 助手",
+        "title": "⚖️ 马来西亚劳工法令 AI 助手",
+        "caption": "基于马来西亚联邦法律官方文本（8 部主法令 + 5 部至 2026 年 12 月前修订案）| 支持中 / 英 / 马来语提问",
+        "sidebar_scope_header": "📚 收录法令范围",
+        "sidebar_scope_body": """
+**主法令 (Principal Acts):**
+- Act 265: Employment Act 1955 *(2023)*
+- Act 177: Industrial Relations Act 1967 *(2021)*
+- Act 732: National Wages Consultative Council Act 2011 *(2015)*
+- Act 452: EPF Act 1991 *(2025)*
+- Act 4: SOCSO Act 1969 *(2024)*
+- Act 800: EIS Act 2017 *(2022)*
+- Act 514: OSHA 1994 *(2006)*
+- Act 753: Minimum Retirement Age Act 2012 *(2016)*
+
+**已关联最新修订案 (2022–2026):**
+- Act A1648 (OSHA 2022/2024 大修)
+- Act A1748 (NWCCA 2025)
+- Act A1788 (SOCSO 2026)
+- Act A1725 & A1796 (EIS 2024/2026)
+""",
+        "disclaimer": "**免责声明**：本工具仅供法律条文检索与学习参考，不构成正式法律意见。具体劳资争议或合规决策，请咨询马来西亚执业律师或劳工局（JTKSM）。",
+        "clear_btn": "🗑️ 清空对话记录",
+        "missing_config": "尚未配置 `GEMINI_API_KEY` 或 `FILE_SEARCH_STORE_NAME`。请在 Streamlit Secrets 或环境变量中配置后刷新。",
+        "sample_header": "#### 💡 试试这样问：",
+        "samples": [
+            "根据 Employment Act 1955，加班费（Overtime）怎么计算？哪些员工适用？",
+            "OSHA 2022 修订案（Act A1648）生效后，雇主的最高罚款提高到了多少？",
+            "员工被无理解雇（Unfair Dismissal），根据 Industrial Relations Act 1967 多少天内可以申诉？",
+            "马来西亚法定最低退休年龄是多少岁？有哪些例外情况？",
+        ],
+        "sources_label": "📖 参考法令文件来源",
+        "chat_placeholder": "请输入您关于马来西亚劳工法令的问题...",
+        "spinner_text": "正在检索相关法条与修订案...",
+        "empty_answer": "未生成有效回答，请尝试换一种问法。",
+        "limit_reached": f"当前会话已达到提问上限（{MAX_QUESTIONS_PER_SESSION} 次），请刷新页面后继续。",
+        "cooldown_msg": "提问过于频繁，请等待 {wait} 秒后再试。",
+        "error_prefix": "请求失败：",
+    },
+    "Bahasa Melayu": {
+        "page_title": "Pembantu AI Undang-Undang Buruh Malaysia",
+        "title": "⚖️ Pembantu AI Undang-Undang Buruh Malaysia",
+        "caption": "Berdasarkan Perundangan Persekutuan Malaysia rasmi (8 Akta Utama + 5 Akta Pindaan sehingga Dis 2026) | Menyokong BM / EN / 中文",
+        "sidebar_scope_header": "📚 Akta Yang Diliputi",
+        "sidebar_scope_body": """
+**Akta Utama (Principal Acts):**
+- Akta 265: Akta Kerja 1955 *(2023)*
+- Akta 177: Akta Perhubungan Perusahaan 1967 *(2021)*
+- Akta 732: Akta Majlis Perundingan Gaji Negara 2011 *(2015)*
+- Akta 452: Akta KWSP 1991 *(2025)*
+- Akta 4: Akta Keselamatan Sosial Pekerja 1969 *(2024)*
+- Akta 800: Akta Sistem Insurans Pekerjaan 2017 *(2022)*
+- Akta 514: Akta Keselamatan dan Kesihatan Pekerjaan 1994 *(2006)*
+- Akta 753: Akta Umur Persaraan Minimum 2012 *(2016)*
+
+**Akta Pindaan Berkaitan (2022–2026):**
+- Akta A1648 (Pindaan OSHA 2022/2024)
+- Akta A1748 (Pindaan NWCCA 2025)
+- Akta A1788 (Pindaan PERKESO 2026)
+- Akta A1725 & A1796 (Pindaan SIP/EIS 2024/2026)
+""",
+        "disclaimer": "**Penafian**: Untuk tujuan rujukan perundangan dan maklumat sahaja. Ia bukan nasihat guaman rasmi. Sila rujuk peguam bertauliah atau JTKSM untuk pertikaian khusus.",
+        "clear_btn": "🗑️ Padam Sejarah Perbualan",
+        "missing_config": "`GEMINI_API_KEY` atau `FILE_SEARCH_STORE_NAME` belum ditetapkan dalam Streamlit Secrets atau pembolehubah persekitaran.",
+        "sample_header": "#### 💡 Cuba tanya:",
+        "samples": [
+            "Bagaimanakah bayaran kerja lebih masa (overtime) dikira di bawah Akta Kerja 1955 dan siapa yang layak?",
+            "Apakah penalti maksimum baharu bagi majikan di bawah Pindaan OSHA 2022 (Akta A1648)?",
+            "Berapa harikah tempoh untuk pekerja membuat representasi pemecatan tidak adil di bawah Akta Perhubungan Perusahaan 1967?",
+            "Berapakah umur persaraan minimum berkanun di Malaysia dan apakah pengecualiannya?",
+        ],
+        "sources_label": "📖 Sumber Dokumen Perundangan",
+        "chat_placeholder": "Tanya soalan mengenai undang-undang buruh Malaysia...",
+        "spinner_text": "Sedang mencari peruntukan akta dan pindaan berkaitan...",
+        "empty_answer": "Tiada jawapan dijana. Sila cuba ubah soalan anda.",
+        "limit_reached": f"Had soalan sesi ({MAX_QUESTIONS_PER_SESSION}) telah dicapai. Sila muat semula halaman untuk meneruskan.",
+        "cooldown_msg": "Sila tunggu {wait} saat sebelum bertanya soalan seterusnya.",
+        "error_prefix": "Permintaan gagal: ",
+    },
+}
 
 
 def get_config(key: str) -> str:
@@ -83,7 +200,6 @@ def extract_sources(response: types.GenerateContentResponse) -> list[str]:
 def build_contents(history: list[dict[str, str]], new_prompt: str) -> list[types.Content]:
     """Convert recent chat history + new user prompt into Gemini Content objects."""
     contents: list[types.Content] = []
-    # Keep last 6 turns (12 messages) to stay concise and save tokens
     for msg in history[-12:]:
         role = "user" if msg["role"] == "user" else "model"
         contents.append(
@@ -95,66 +211,54 @@ def build_contents(history: list[dict[str, str]], new_prompt: str) -> list[types
     return contents
 
 
-def check_rate_limit() -> str | None:
+def check_rate_limit(t: dict) -> str | None:
     """Simple session-based rate limiter to protect free-tier API quota."""
     count = st.session_state.get("question_count", 0)
     if count >= MAX_QUESTIONS_PER_SESSION:
-        return f"当前会话已达到提问上限（{MAX_QUESTIONS_PER_SESSION} 次），请刷新页面后继续。"
+        return t["limit_reached"]
 
     last_ts = st.session_state.get("last_ask_ts", 0.0)
     elapsed = time.time() - last_ts
     if elapsed < COOLDOWN_SECONDS:
         wait = int(COOLDOWN_SECONDS - elapsed) + 1
-        return f"提问过于频繁，请等待 {wait} 秒后再试。"
+        return t["cooldown_msg"].format(wait=wait)
     return None
 
 
 def main() -> None:
     st.set_page_config(
-        page_title="马来西亚劳工法令 AI 助手",
+        page_title="Malaysia Labor Law AI Assistant",
         page_icon="⚖️",
         layout="centered",
     )
 
-    st.title("⚖️ 马来西亚劳工法令 AI 助手")
-    st.caption("基于马来西亚联邦法律官方文本（8 部主法令 + 5 部至 2026 年 12 月前修订案）| 支持中 / 英 / 马来语提问")
+    # Language selector at the top (defaults to English)
+    lang = st.radio(
+        "Language / 语言 / Bahasa",
+        options=["English", "中文", "Bahasa Melayu"],
+        index=0,
+        horizontal=True,
+        key="ui_lang",
+    )
+    t = UI_TEXT[lang]
+
+    st.title(t["title"])
+    st.caption(t["caption"])
 
     api_key = get_config("GEMINI_API_KEY")
     store_name = get_config("FILE_SEARCH_STORE_NAME")
 
     with st.sidebar:
-        st.header("📚 收录法令范围")
-        st.markdown(
-            """
-            **主法令 (Principal Acts):**
-            - Act 265: Employment Act 1955 *(2023)*
-            - Act 177: Industrial Relations Act 1967 *(2021)*
-            - Act 732: National Wages Consultative Council Act 2011 *(2015)*
-            - Act 452: EPF Act 1991 *(2025)*
-            - Act 4: SOCSO Act 1969 *(2024)*
-            - Act 800: EIS Act 2017 *(2022)*
-            - Act 514: OSHA 1994 *(2006)*
-            - Act 753: Minimum Retirement Age Act 2012 *(2016)*
-
-            **已关联最新修订案 (2022–2026):**
-            - Act A1648 (OSHA 2022/2024 大修)
-            - Act A1748 (NWCCA 2025)
-            - Act A1788 (SOCSO 2026)
-            - Act A1725 & A1796 (EIS 2024/2026)
-            """
-        )
+        st.header(t["sidebar_scope_header"])
+        st.markdown(t["sidebar_scope_body"])
         st.divider()
-        st.warning(
-            "**免责声明**：本工具仅供法律条文检索与学习参考，不构成正式法律意见。具体劳资争议或合规决策，请咨询马来西亚执业律师或劳工局（JTKSM）。"
-        )
-        if st.button("🗑️ 清空对话记录", use_container_width=True):
+        st.warning(t["disclaimer"])
+        if st.button(t["clear_btn"], use_container_width=True):
             st.session_state.messages = []
             st.rerun()
 
     if not api_key or not store_name:
-        st.error(
-            "尚未配置 `GEMINI_API_KEY` 或 `FILE_SEARCH_STORE_NAME`。请在 Streamlit Secrets 或环境变量中配置后刷新。"
-        )
+        st.error(t["missing_config"])
         st.stop()
 
     if "messages" not in st.session_state:
@@ -164,29 +268,27 @@ def main() -> None:
     if "last_ask_ts" not in st.session_state:
         st.session_state.last_ask_ts = 0.0
 
-    # Show sample questions when chat is empty
     selected_sample: str | None = None
     if not st.session_state.messages:
-        st.markdown("#### 💡 试试这样问：")
+        st.markdown(t["sample_header"])
         cols = st.columns(2)
-        for idx, q in enumerate(SAMPLE_QUESTIONS):
-            if cols[idx % 2].button(q, key=f"sample_{idx}", use_container_width=True):
+        for idx, q in enumerate(t["samples"]):
+            if cols[idx % 2].button(q, key=f"sample_{lang}_{idx}", use_container_width=True):
                 selected_sample = q
 
-    # Render chat history
     for msg in st.session_state.messages:
         with st.chat_message(msg["role"]):
             st.markdown(msg["content"])
             if msg.get("sources"):
-                with st.expander("📖 参考法令文件来源"):
+                with st.expander(t["sources_label"]):
                     for src in msg["sources"]:
                         st.markdown(f"- `{src}`")
 
-    user_input = st.chat_input("请输入您关于马来西亚劳工法令的问题...")
+    user_input = st.chat_input(t["chat_placeholder"])
     prompt = selected_sample or user_input
 
     if prompt:
-        limit_err = check_rate_limit()
+        limit_err = check_rate_limit(t)
         if limit_err:
             st.warning(limit_err)
             st.stop()
@@ -196,7 +298,7 @@ def main() -> None:
             st.markdown(prompt)
 
         with st.chat_message("assistant"):
-            with st.spinner("正在检索相关法条与修订案..."):
+            with st.spinner(t["spinner_text"]):
                 try:
                     client = get_genai_client(api_key)
                     contents = build_contents(st.session_state.messages[:-1], prompt)
@@ -215,7 +317,7 @@ def main() -> None:
                             ],
                         ),
                     )
-                    answer = response.text or "未生成有效回答，请尝试换一种问法。"
+                    answer = response.text or t["empty_answer"]
                     sources = extract_sources(response)
 
                     st.session_state.question_count += 1
@@ -223,7 +325,7 @@ def main() -> None:
 
                     st.markdown(answer)
                     if sources:
-                        with st.expander("📖 参考法令文件来源"):
+                        with st.expander(t["sources_label"]):
                             for src in sources:
                                 st.markdown(f"- `{src}`")
 
@@ -231,7 +333,7 @@ def main() -> None:
                         {"role": "assistant", "content": answer, "sources": sources}
                     )
                 except Exception as exc:
-                    st.error(f"请求失败：{exc}")
+                    st.error(f"{t['error_prefix']}{exc}")
 
 
 if __name__ == "__main__":
