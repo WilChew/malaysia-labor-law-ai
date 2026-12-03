@@ -232,11 +232,8 @@ def inject_custom_css() -> None:
         <style>
         :root {
             --accent: #6366f1;
-            --accent-soft: rgba(99, 102, 241, 0.14);
-            --accent-border: rgba(99, 102, 241, 0.35);
-            --surface-card: rgba(30, 41, 59, 0.55);
-            --border-subtle: rgba(148, 163, 184, 0.18);
-            --text-muted: #94a3b8;
+            --accent-solid: #4f46e5;
+            --border-subtle: rgba(148, 163, 184, 0.28);
         }
         /* Clean centered layout (leave room for Streamlit top toolbar) */
         .block-container {
@@ -244,7 +241,18 @@ def inject_custom_css() -> None:
             padding-bottom: 3rem !important;
             max-width: 860px !important;
         }
-        /* Sleek quota pill */
+        @media (max-width: 768px) {
+            .block-container {
+                padding-top: 2.75rem !important;
+                padding-left: 0.85rem !important;
+                padding-right: 0.85rem !important;
+            }
+            /* Keep Quota pill & Clear button compact on mobile */
+            [data-testid="stHorizontalBlock"]:first-of-type {
+                gap: 0.5rem !important;
+            }
+        }
+        /* Sleek quota pill (high contrast in both Light & Dark mode) */
         .quota-pill {
             display: inline-flex;
             align-items: center;
@@ -253,11 +261,11 @@ def inject_custom_css() -> None:
             gap: 7px;
             padding: 0 14px;
             border-radius: 999px;
-            background: var(--accent-soft);
-            border: 1px solid var(--accent-border);
-            color: #c7d2fe;
+            background: var(--accent-solid);
+            border: 1px solid var(--accent);
+            color: #ffffff !important;
             font-size: 0.83rem;
-            font-weight: 500;
+            font-weight: 600;
             white-space: nowrap;
         }
         /* Widen sidebar & tighten vertical spacing */
@@ -287,30 +295,32 @@ def inject_custom_css() -> None:
             display: flex;
             align-items: center;
             gap: 8px;
-            font-size: 1.02rem;
+            font-size: 1rem;
             font-weight: 700;
             line-height: 1.3;
-            color: #f8fafc;
-            padding: 0.45rem 0.65rem;
+            color: #ffffff !important;
+            padding: 0.5rem 0.7rem;
             margin-bottom: 0.65rem;
             border-radius: 10px;
-            background: rgba(99, 102, 241, 0.12);
-            border: 1px solid rgba(99, 102, 241, 0.3);
+            background: linear-gradient(135deg, #312e81, #1e1b4b);
+            border: 1px solid #4f46e5;
         }
         /* Style ONLY the top-right Clear button red & 38px tall */
-        .st-key-top_clear_btn button {
+        .st-key-top_clear_btn button,
+        .st-key-top_clear_btn button[data-testid="stBaseButton-primary"],
+        .st-key-top_clear_btn button[data-testid="stBaseButton-secondary"] {
             min-height: 38px !important;
             height: 38px !important;
             padding: 0 0.85rem !important;
             display: inline-flex !important;
             align-items: center !important;
             justify-content: center !important;
-            background: rgba(220, 38, 38, 0.88) !important;
+            background-color: #dc2626 !important;
             border: 1px solid #ef4444 !important;
             color: #ffffff !important;
         }
         .st-key-top_clear_btn button:hover {
-            background: #b91c1c !important;
+            background-color: #b91c1c !important;
             border-color: #f87171 !important;
         }
         .st-key-top_clear_btn button p {
@@ -322,54 +332,56 @@ def inject_custom_css() -> None:
             width: 7px;
             height: 7px;
             border-radius: 50%;
-            background: #22c55e;
+            background: #4ade80;
             display: inline-block;
         }
-        /* Hero header card */
+        /* Hero header card (always high-contrast white text on dark gradient) */
         .hero-card {
-            background: linear-gradient(135deg, rgba(30, 41, 59, 0.82) 0%, rgba(15, 23, 42, 0.94) 100%);
-            border: 1px solid var(--border-subtle);
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border: 1px solid rgba(99, 102, 241, 0.35);
             border-left: 4px solid var(--accent);
             border-radius: 16px;
-            padding: 1.25rem 1.5rem;
-            margin: 0.5rem 0 1.25rem 0;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+            padding: 1.15rem 1.35rem;
+            margin: 0.4rem 0 1.1rem 0;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
         }
         .hero-card h1 {
-            font-size: 1.55rem !important;
+            color: #ffffff !important;
+            font-size: 1.45rem !important;
             font-weight: 700 !important;
             letter-spacing: -0.01em;
-            margin: 0 0 0.35rem 0 !important;
+            margin: 0 0 0.3rem 0 !important;
             line-height: 1.3 !important;
         }
         .hero-card p {
             margin: 0 !important;
-            color: var(--text-muted);
-            font-size: 0.9rem;
-            line-height: 1.5;
+            color: #cbd5e1 !important;
+            font-size: 0.88rem;
+            line-height: 1.45;
         }
-        /* Distinct User vs Assistant chat bubbles */
+        /* Adaptive Light/Dark chat bubbles using Streamlit theme vars */
         [data-testid="stChatMessage"] {
             border-radius: 16px;
-            padding: 1rem 1.2rem;
-            margin-bottom: 0.85rem;
+            padding: 0.95rem 1.1rem;
+            margin-bottom: 0.8rem;
             border: 1px solid var(--border-subtle);
-            background: var(--surface-card);
+            background-color: var(--secondary-background-color);
             line-height: 1.65;
         }
         [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
-            background: rgba(99, 102, 241, 0.11);
-            border-color: rgba(99, 102, 241, 0.28);
+            background-color: rgba(99, 102, 241, 0.12);
+            border-color: rgba(99, 102, 241, 0.32);
         }
-        /* Wrap sample question text cleanly without truncation or overflow */
+        /* Adaptive Light/Dark sample question cards without truncation */
         .stButton > button {
             border-radius: 12px !important;
             padding: 0.75rem 0.95rem !important;
-            min-height: 54px;
+            min-height: 52px;
             height: auto !important;
             border: 1px solid var(--border-subtle) !important;
-            background: rgba(30, 41, 59, 0.45) !important;
-            transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.15s ease;
+            background-color: var(--secondary-background-color) !important;
+            color: var(--text-color) !important;
+            transition: border-color 0.2s ease, transform 0.15s ease;
         }
         .stButton > button div,
         .stButton > button p {
@@ -380,13 +392,13 @@ def inject_custom_css() -> None:
             text-align: left !important;
             line-height: 1.45 !important;
             font-size: 0.88rem !important;
+            color: inherit !important;
         }
         .stButton > button:hover {
             border-color: var(--accent) !important;
-            background: rgba(99, 102, 241, 0.14) !important;
             transform: translateY(-1px);
         }
-        /* Frosted-glass transparent modal backdrop & centered non-dismissible dialog */
+        /* Frosted-glass transparent modal backdrop & mobile-friendly sizing */
         [data-testid="stDialog"] {
             background-color: rgba(15, 23, 42, 0.48) !important;
             backdrop-filter: blur(14px) saturate(140%) !important;
@@ -395,14 +407,26 @@ def inject_custom_css() -> None:
         [data-testid="stDialog"] > div {
             align-items: center !important;
             justify-content: center !important;
+            padding: 0.75rem !important;
         }
         [data-testid="stDialog"] [role="dialog"] {
             border-radius: 18px !important;
-            border: 1px solid rgba(255, 255, 255, 0.16) !important;
-            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55) !important;
+            border: 1px solid rgba(148, 163, 184, 0.28) !important;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45) !important;
+            max-height: 90dvh !important;
+            overflow-y: auto !important;
         }
         [data-testid="stDialog"] button[aria-label="Close"] {
             display: none !important;
+        }
+        .modal-disclaimer {
+            font-size: 0.8rem;
+            line-height: 1.4;
+            padding: 0.55rem 0.75rem;
+            border-radius: 10px;
+            background: rgba(245, 158, 11, 0.14);
+            border: 1px solid rgba(245, 158, 11, 0.35);
+            margin: 0.35rem 0 0.6rem 0;
         }
         </style>
         """,
@@ -690,7 +714,7 @@ def open_verification_dialog() -> None:
 
     st.markdown(f"**{t['title']}**")
     st.caption(t["intro_desc"])
-    st.warning(t["disclaimer"])
+    st.markdown(f'<div class="modal-disclaimer">{t["disclaimer"]}</div>', unsafe_allow_html=True)
 
     a = st.session_state.captcha_a
     b = st.session_state.captcha_b
@@ -769,7 +793,7 @@ def main() -> None:
         quota_placeholder = st.empty()
         quota_placeholder.markdown(render_quota_pill(rem_24h, limit_24h), unsafe_allow_html=True)
     with top_col3:
-        if st.button(t["clear_btn"], key="top_clear_btn", use_container_width=True):
+        if st.button(t["clear_btn"], key="top_clear_btn", type="primary", use_container_width=True):
             st.session_state.messages = []
             st.session_state.history_loaded = True
             try:
