@@ -366,6 +366,30 @@ def check_rate_limit(t: dict, prompt: str) -> str | None:
     return get_global_limiter().check_and_consume(t)
 
 
+@st.dialog("🔒 Verification")
+def open_verification_dialog(t: dict) -> None:
+    """Modal popup for quick math check before the user's first question."""
+    st.markdown(f"### {t['captcha_title']}")
+    a = st.session_state.captcha_a
+    b = st.session_state.captcha_b
+    st.markdown(t["captcha_prompt"].format(a=a, b=b))
+    with st.form("human_check_form", clear_on_submit=True):
+        ans = st.text_input(
+            "Answer",
+            placeholder=t["captcha_placeholder"],
+            label_visibility="collapsed",
+        )
+        submitted = st.form_submit_button(t["captcha_btn"], type="primary", use_container_width=True)
+        if submitted:
+            if ans.strip().isdigit() and int(ans.strip()) == a + b:
+                st.session_state.human_verified = True
+                st.rerun()
+            else:
+                st.session_state.captcha_a = random.randint(1, 9)
+                st.session_state.captcha_b = random.randint(1, 9)
+                st.error(t["captcha_err"])
+
+
 def main() -> None:
     st.set_page_config(
         page_title="Malaysia Labor Law AI Assistant",
@@ -414,29 +438,6 @@ def main() -> None:
         st.session_state.captcha_a = random.randint(1, 9)
         st.session_state.captcha_b = random.randint(1, 9)
 
-    if not st.session_state.human_verified:
-        with st.container(border=True):
-            st.subheader(t["captcha_title"])
-            a = st.session_state.captcha_a
-            b = st.session_state.captcha_b
-            st.markdown(t["captcha_prompt"].format(a=a, b=b))
-            with st.form("human_check_form", clear_on_submit=True):
-                ans = st.text_input(
-                    "Answer",
-                    placeholder=t["captcha_placeholder"],
-                    label_visibility="collapsed",
-                )
-                submitted = st.form_submit_button(t["captcha_btn"], type="primary")
-                if submitted:
-                    if ans.strip().isdigit() and int(ans.strip()) == a + b:
-                        st.session_state.human_verified = True
-                        st.rerun()
-                    else:
-                        st.session_state.captcha_a = random.randint(1, 9)
-                        st.session_state.captcha_b = random.randint(1, 9)
-                        st.error(t["captcha_err"])
-        st.stop()
-
     selected_sample: str | None = None
     if not st.session_state.messages:
         st.markdown(t["sample_header"])
@@ -456,7 +457,17 @@ def main() -> None:
                         st.caption(f"Model: `{msg['model']}`")
 
     user_input = st.chat_input(t["chat_placeholder"])
-    prompt = selected_sample or user_input
+    new_prompt = selected_sample or user_input
+    if new_prompt and not st.session_state.human_verified:
+        st.session_state.pending_prompt = new_prompt
+        open_verification_dialog(t)
+        st.stop()
+
+    prompt = new_prompt or (
+        st.session_state.pop("pending_prompt", None)
+        if st.session_state.human_verified
+        else None
+    )
 
     if prompt:
         limit_err = check_rate_limit(t, prompt)
