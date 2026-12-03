@@ -100,6 +100,7 @@ UI_TEXT: dict[str, dict] = {
         "captcha_placeholder": "Enter the answer",
         "captcha_btn": "Verify",
         "captcha_err": "Incorrect answer. Please try again.",
+        "contact": "💬 **Contact / Feedback**: [GitHub (@WilChew)](https://github.com/WilChew) · [Submit Issue](https://github.com/WilChew/malaysia-labor-law-ai/issues)",
         "error_prefix": "Request failed: ",
     },
     "中文": {
@@ -151,6 +152,7 @@ UI_TEXT: dict[str, dict] = {
         "captcha_placeholder": "请输入计算结果",
         "captcha_btn": "验证并开始",
         "captcha_err": "答案不正确，请重试。",
+        "contact": "💬 **联系作者 / 反馈**：[GitHub (@WilChew)](https://github.com/WilChew) · [提交问题 Issue](https://github.com/WilChew/malaysia-labor-law-ai/issues)",
         "error_prefix": "请求失败：",
     },
     "Bahasa Melayu": {
@@ -202,6 +204,7 @@ UI_TEXT: dict[str, dict] = {
         "captcha_placeholder": "Masukkan jawapan",
         "captcha_btn": "Sahkan",
         "captcha_err": "Jawapan tidak tepat. Sila cuba lagi.",
+        "contact": "💬 **Hubungi / Maklum Balas**: [GitHub (@WilChew)](https://github.com/WilChew) · [Laporkan Isu](https://github.com/WilChew/malaysia-labor-law-ai/issues)",
         "error_prefix": "Permintaan gagal: ",
     },
 }
@@ -462,6 +465,7 @@ def open_verification_dialog() -> None:
                 st.session_state.captcha_a = random.randint(1, 9)
                 st.session_state.captcha_b = random.randint(1, 9)
                 st.error(t["captcha_err"])
+    st.caption(t["contact"])
 
 
 def main() -> None:
@@ -536,6 +540,8 @@ def main() -> None:
         if st.button(t["clear_btn"], use_container_width=True):
             st.session_state.messages = []
             st.rerun()
+        st.divider()
+        st.markdown(t["contact"])
 
     if not api_key or not store_name:
         st.error(t["missing_config"])
