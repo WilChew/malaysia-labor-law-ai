@@ -248,16 +248,16 @@ def inject_custom_css() -> None:
         }
         @media (max-width: 768px) {
             .block-container {
-                padding-top: 2.0rem !important;
-                padding-bottom: 0.6rem !important;
+                padding-top: 3.5rem !important;
+                padding-bottom: 1rem !important;
                 padding-left: 0.65rem !important;
                 padding-right: 0.65rem !important;
             }
             [data-testid="stVerticalBlock"] {
-                gap: 0.45rem !important;
+                gap: 0.5rem !important;
             }
-            /* Keep top bar compact: language on row 1, quota + Clear side-by-side on row 2 */
-            [data-testid="stHorizontalBlock"]:first-of-type {
+            /* ONLY target the top_bar container, never Quick Questions */
+            .st-key-top_bar [data-testid="stHorizontalBlock"] {
                 display: flex !important;
                 flex-direction: row !important;
                 flex-wrap: wrap !important;
@@ -265,12 +265,12 @@ def inject_custom_css() -> None:
                 justify-content: space-between !important;
                 gap: 0.35rem !important;
             }
-            [data-testid="stHorizontalBlock"]:first-of-type > [data-testid="stColumn"]:nth-child(1) {
+            .st-key-top_bar [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) {
                 flex: 1 1 100% !important;
                 width: 100% !important;
             }
-            [data-testid="stHorizontalBlock"]:first-of-type > [data-testid="stColumn"]:nth-child(2),
-            [data-testid="stHorizontalBlock"]:first-of-type > [data-testid="stColumn"]:nth-child(3) {
+            .st-key-top_bar [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(2),
+            .st-key-top_bar [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(3) {
                 flex: 0 0 auto !important;
                 width: auto !important;
             }
@@ -306,46 +306,39 @@ def inject_custom_css() -> None:
                 margin: 0.15rem 0 !important;
             }
             .stButton > button {
-                padding: 0.38rem 0.6rem !important;
-                min-height: 32px !important;
+                padding: 0.4rem 0.65rem !important;
+                min-height: 34px !important;
                 border-radius: 10px !important;
             }
             .stButton > button div,
             .stButton > button p {
-                font-size: 0.74rem !important;
-                line-height: 1.25 !important;
+                font-size: 0.75rem !important;
+                line-height: 1.28 !important;
             }
-            /* Compact modal by ~10-15% on mobile so everything fits comfortably in 1 screen */
+            /* Compact modal cleanly without overlapping text */
             [data-testid="stDialog"] > div {
-                padding: 0.4rem !important;
+                padding: 0.5rem !important;
             }
             [data-testid="stDialog"] [role="dialog"] {
-                padding: 0.55rem 0.75rem !important;
+                padding: 0.75rem 0.9rem !important;
                 max-width: 94vw !important;
-                max-height: 88dvh !important;
+                max-height: 90dvh !important;
             }
             [data-testid="stDialog"] [data-testid="stVerticalBlock"] {
-                gap: 0.28rem !important;
+                gap: 0.5rem !important;
             }
             [data-testid="stDialog"] h2 {
-                font-size: 0.98rem !important;
-                margin-bottom: 0 !important;
+                font-size: 1.02rem !important;
             }
-            [data-testid="stDialog"] p,
-            [data-testid="stDialog"] [data-testid="stCaptionContainer"] {
-                font-size: 0.72rem !important;
-                line-height: 1.3 !important;
-                margin-bottom: 0 !important;
+            [data-testid="stDialog"] .modal-intro {
+                font-size: 0.74rem;
+                line-height: 1.35;
+                opacity: 0.85;
             }
             [data-testid="stDialog"] .modal-disclaimer {
-                font-size: 0.68rem !important;
-                line-height: 1.28 !important;
-                padding: 0.35rem 0.5rem !important;
-                margin: 0.1rem 0 !important;
-            }
-            [data-testid="stDialog"] input {
-                padding: 0.35rem 0.6rem !important;
-                font-size: 0.8rem !important;
+                font-size: 0.7rem !important;
+                line-height: 1.32 !important;
+                padding: 0.4rem 0.55rem !important;
             }
         }
         /* Sleek quota pill (high contrast in both Light & Dark mode) */
@@ -808,8 +801,10 @@ def open_verification_dialog() -> None:
     st.session_state.ui_lang = lang
     t = UI_TEXT[lang]
 
-    st.markdown(f"**{t['title']}**")
-    st.caption(t["intro_desc"])
+    st.markdown(
+        f'<div class="modal-intro"><strong>{t["title"]}</strong><br>{t["intro_desc"]}</div>',
+        unsafe_allow_html=True,
+    )
     disclaimer_html = t["disclaimer"].replace("**", "")
     st.markdown(f'<div class="modal-disclaimer">{disclaimer_html}</div>', unsafe_allow_html=True)
 
@@ -874,29 +869,30 @@ def main() -> None:
             f'{t["quota_pill"].format(rem=rem, limit=limit)}</div>'
         )
 
-    # Top bar: Language switcher | Quota pill | Top-right Clear Chat button
-    top_col1, top_col2, top_col3 = st.columns([2.1, 1.15, 0.85], vertical_alignment="center")
-    with top_col1:
-        lang = st.segmented_control(
-            "Language",
-            options=["English", "中文", "Bahasa Melayu"],
-            default=st.session_state.ui_lang,
-            key="main_lang",
-            label_visibility="collapsed",
-        ) or st.session_state.ui_lang
-        st.session_state.ui_lang = lang
-        t = UI_TEXT[lang]
-    with top_col2:
-        quota_placeholder = st.empty()
-        quota_placeholder.markdown(render_quota_pill(rem_24h, limit_24h), unsafe_allow_html=True)
-    with top_col3:
-        if st.button(t["clear_btn"], key="top_clear_btn", type="primary", use_container_width=True):
-            st.session_state.messages = []
-            st.session_state.history_loaded = True
-            try:
-                local_s.setItem(LOCAL_STORAGE_KEY, "[]", key="ls_clear")
-            except Exception:
-                pass
+    # Top bar wrapped in keyed container so mobile CSS only targets this bar
+    with st.container(key="top_bar"):
+        top_col1, top_col2, top_col3 = st.columns([2.1, 1.15, 0.85], vertical_alignment="center")
+        with top_col1:
+            lang = st.segmented_control(
+                "Language",
+                options=["English", "中文", "Bahasa Melayu"],
+                default=st.session_state.ui_lang,
+                key="main_lang",
+                label_visibility="collapsed",
+            ) or st.session_state.ui_lang
+            st.session_state.ui_lang = lang
+            t = UI_TEXT[lang]
+        with top_col2:
+            quota_placeholder = st.empty()
+            quota_placeholder.markdown(render_quota_pill(rem_24h, limit_24h), unsafe_allow_html=True)
+        with top_col3:
+            if st.button(t["clear_btn"], key="top_clear_btn", type="primary", use_container_width=True):
+                st.session_state.messages = []
+                st.session_state.history_loaded = True
+                try:
+                    local_s.setItem(LOCAL_STORAGE_KEY, "[]", key="ls_clear")
+                except Exception:
+                    pass
 
     # Hero Header Card (visible softly behind frosted-glass modal, crisp after verification)
     st.markdown(
