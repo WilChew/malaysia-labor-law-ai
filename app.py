@@ -458,16 +458,13 @@ def main() -> None:
 
     user_input = st.chat_input(t["chat_placeholder"])
     new_prompt = selected_sample or user_input
-    if new_prompt and not st.session_state.human_verified:
-        st.session_state.pending_prompt = new_prompt
+    if not st.session_state.human_verified:
+        if new_prompt:
+            st.session_state.pending_prompt = new_prompt
         open_verification_dialog(t)
-        st.stop()
-
-    prompt = new_prompt or (
-        st.session_state.pop("pending_prompt", None)
-        if st.session_state.human_verified
-        else None
-    )
+        prompt = None
+    else:
+        prompt = new_prompt or st.session_state.pop("pending_prompt", None)
 
     if prompt:
         limit_err = check_rate_limit(t, prompt)
