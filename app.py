@@ -243,13 +243,59 @@ def inject_custom_css() -> None:
         }
         @media (max-width: 768px) {
             .block-container {
-                padding-top: 2.75rem !important;
-                padding-left: 0.85rem !important;
-                padding-right: 0.85rem !important;
+                padding-top: 2.4rem !important;
+                padding-bottom: 1.2rem !important;
+                padding-left: 0.75rem !important;
+                padding-right: 0.75rem !important;
             }
-            /* Keep Quota pill & Clear button compact on mobile */
+            /* Keep top bar compact: language on row 1, quota + Clear side-by-side on row 2 */
             [data-testid="stHorizontalBlock"]:first-of-type {
-                gap: 0.5rem !important;
+                display: flex !important;
+                flex-direction: row !important;
+                flex-wrap: wrap !important;
+                align-items: center !important;
+                justify-content: space-between !important;
+                gap: 0.4rem !important;
+            }
+            [data-testid="stHorizontalBlock"]:first-of-type > [data-testid="stColumn"]:nth-child(1) {
+                flex: 1 1 100% !important;
+                width: 100% !important;
+            }
+            [data-testid="stHorizontalBlock"]:first-of-type > [data-testid="stColumn"]:nth-child(2),
+            [data-testid="stHorizontalBlock"]:first-of-type > [data-testid="stColumn"]:nth-child(3) {
+                flex: 0 0 auto !important;
+                width: auto !important;
+            }
+            .hero-card {
+                padding: 0.75rem 0.95rem !important;
+                margin: 0.25rem 0 0.6rem 0 !important;
+            }
+            .hero-card h1 {
+                font-size: 1.15rem !important;
+                margin-bottom: 0.2rem !important;
+            }
+            .hero-card p {
+                font-size: 0.78rem !important;
+            }
+            .stButton > button {
+                padding: 0.45rem 0.7rem !important;
+                min-height: 38px !important;
+            }
+            .stButton > button div,
+            .stButton > button p {
+                font-size: 0.8rem !important;
+                line-height: 1.3 !important;
+            }
+            /* Compact modal on mobile so everything fits in 1 screen */
+            [data-testid="stDialog"] [role="dialog"] {
+                padding: 0.75rem 0.9rem !important;
+            }
+            [data-testid="stDialog"] [data-testid="stVerticalBlock"] {
+                gap: 0.4rem !important;
+            }
+            [data-testid="stDialog"] h2 {
+                font-size: 1.1rem !important;
+                margin-bottom: 0 !important;
             }
         }
         /* Sleek quota pill (high contrast in both Light & Dark mode) */
@@ -420,13 +466,13 @@ def inject_custom_css() -> None:
             display: none !important;
         }
         .modal-disclaimer {
-            font-size: 0.8rem;
-            line-height: 1.4;
-            padding: 0.55rem 0.75rem;
-            border-radius: 10px;
+            font-size: 0.75rem;
+            line-height: 1.35;
+            padding: 0.45rem 0.65rem;
+            border-radius: 8px;
             background: rgba(245, 158, 11, 0.14);
             border: 1px solid rgba(245, 158, 11, 0.35);
-            margin: 0.35rem 0 0.6rem 0;
+            margin: 0.15rem 0 0.25rem 0;
         }
         </style>
         """,
@@ -698,7 +744,7 @@ def save_local_history(local_s: LocalStorage) -> None:
         pass
 
 
-@st.dialog("🔒 Verification / 验证 / Pengesahan", dismissible=False)
+@st.dialog("🔒 Verification", dismissible=False)
 def open_verification_dialog() -> None:
     """Modal popup for quick math check before accessing the chat."""
     lang = st.radio(
@@ -714,7 +760,8 @@ def open_verification_dialog() -> None:
 
     st.markdown(f"**{t['title']}**")
     st.caption(t["intro_desc"])
-    st.markdown(f'<div class="modal-disclaimer">{t["disclaimer"]}</div>', unsafe_allow_html=True)
+    disclaimer_html = t["disclaimer"].replace("**", "")
+    st.markdown(f'<div class="modal-disclaimer">{disclaimer_html}</div>', unsafe_allow_html=True)
 
     a = st.session_state.captcha_a
     b = st.session_state.captcha_b
