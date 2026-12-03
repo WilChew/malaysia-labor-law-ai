@@ -89,8 +89,8 @@ UI_TEXT: dict[str, dict] = {
         "too_long": f"Question is too long (max {MAX_INPUT_CHARS} characters). Please shorten it.",
         "global_rpm": "Too many users asking at the moment. Please retry in {wait}s.",
         "global_rpd": "Daily service quota has been reached. Please try again tomorrow.",
-        "captcha_title": "🔒 Quick Human Verification",
-        "captcha_prompt": "Please solve **{a} + {b} = ?** to start asking questions:",
+        "captcha_title": "🔒 Verification",
+        "captcha_prompt": "Please complete this quick verification before starting the chat.\n\nSolve: **{a} + {b} = ?**",
         "captcha_placeholder": "Enter the answer",
         "captcha_btn": "Verify",
         "captcha_err": "Incorrect answer. Please try again.",
@@ -137,8 +137,8 @@ UI_TEXT: dict[str, dict] = {
         "too_long": f"问题字数过长（最多 {MAX_INPUT_CHARS} 字），请精简后再提问。",
         "global_rpm": "当前咨询人数较多，请等待 {wait} 秒后再试。",
         "global_rpd": "今日全站免费问答额度已达上限，请明天再试。",
-        "captcha_title": "🔒 轻量人机验证",
-        "captcha_prompt": "为防止脚本刷屏，请先计算 **{a} + {b} = ?** 后开始提问：",
+        "captcha_title": "🔒 人机验证",
+        "captcha_prompt": "请先完成以下人机验证，验证后方可开始聊天。\n\n请计算：**{a} + {b} = ?**",
         "captcha_placeholder": "请输入计算结果",
         "captcha_btn": "验证并开始",
         "captcha_err": "答案不正确，请重试。",
@@ -185,8 +185,8 @@ UI_TEXT: dict[str, dict] = {
         "too_long": f"Soalan terlalu panjang (maksimum {MAX_INPUT_CHARS} aksara). Sila ringkaskan.",
         "global_rpm": "Terlalu ramai pengguna bertanya buat masa ini. Sila cuba lagi dalam {wait} saat.",
         "global_rpd": "Had kuota harian perkhidmatan telah dicapai. Sila cuba lagi esok.",
-        "captcha_title": "🔒 Pengesahan Manusia Ringkas",
-        "captcha_prompt": "Sila kira **{a} + {b} = ?** sebelum mula bertanya:",
+        "captcha_title": "🔒 Pengesahan",
+        "captcha_prompt": "Sila lengkapkan pengesahan ringkas ini sebelum memulakan perbualan.\n\nKira: **{a} + {b} = ?**",
         "captcha_placeholder": "Masukkan jawapan",
         "captcha_btn": "Sahkan",
         "captcha_err": "Jawapan tidak tepat. Sila cuba lagi.",
@@ -366,10 +366,20 @@ def check_rate_limit(t: dict, prompt: str) -> str | None:
     return get_global_limiter().check_and_consume(t)
 
 
-@st.dialog("🔒 Verification")
-def open_verification_dialog(t: dict) -> None:
-    """Modal popup for quick math check before the user's first question."""
-    st.markdown(f"### {t['captcha_title']}")
+@st.dialog("🔒 Verification / 验证 / Pengesahan", dismissible=False)
+def open_verification_dialog() -> None:
+    """Modal popup for quick math check before accessing the chat."""
+    lang = st.radio(
+        "Language / 语言 / Bahasa",
+        options=["English", "中文", "Bahasa Melayu"],
+        index=["English", "中文", "Bahasa Melayu"].index(st.session_state.get("ui_lang", "English")),
+        horizontal=True,
+        key="dialog_lang",
+        label_visibility="collapsed",
+    )
+    st.session_state.ui_lang = lang
+    t = UI_TEXT[lang]
+
     a = st.session_state.captcha_a
     b = st.session_state.captcha_b
     st.markdown(t["captcha_prompt"].format(a=a, b=b))
@@ -397,14 +407,48 @@ def main() -> None:
         layout="centered",
     )
 
-    # Language selector at the top (defaults to English)
+    if "ui_lang" not in st.session_state:
+        st.session_state.ui_lang = "English"
+    if "human_verified" not in st.session_state:
+        st.session_state.human_verified = False
+    if "captcha_a" not in st.session_state:
+        st.session_state.captcha_a = random.randint(1, 9)
+        st.session_state.captcha_b = random.randint(1, 9)
+
+    if not st.session_state.human_verified:
+        st.markdown(
+            """
+            <style>
+            [data-testid="stSidebar"], [data-testid="stHeader"], #MainMenu, footer {
+                display: none !important;
+            }
+            [data-testid="stDialog"] {
+                background-color: rgba(14, 17, 23, 0.96) !important;
+                backdrop-filter: blur(8px);
+            }
+            [data-testid="stDialog"] > div {
+                align-items: center !important;
+                justify-content: center !important;
+            }
+            [data-testid="stDialog"] button[aria-label="Close"] {
+                display: none !important;
+            }
+            </style>
+            """,
+            unsafe_allow_html=True,
+        )
+        open_verification_dialog()
+        return
+
+    # Language selector at the top (defaults to English, synced with dialog selection)
     lang = st.radio(
         "Language / 语言 / Bahasa",
         options=["English", "中文", "Bahasa Melayu"],
-        index=0,
+        index=["English", "中文", "Bahasa Melayu"].index(st.session_state.ui_lang),
         horizontal=True,
-        key="ui_lang",
+        key="main_lang",
     )
+    st.session_state.ui_lang = lang
     t = UI_TEXT[lang]
 
     st.title(t["title"])
@@ -432,11 +476,6 @@ def main() -> None:
         st.session_state.question_count = 0
     if "last_ask_ts" not in st.session_state:
         st.session_state.last_ask_ts = 0.0
-    if "human_verified" not in st.session_state:
-        st.session_state.human_verified = False
-    if "captcha_a" not in st.session_state:
-        st.session_state.captcha_a = random.randint(1, 9)
-        st.session_state.captcha_b = random.randint(1, 9)
 
     selected_sample: str | None = None
     if not st.session_state.messages:
@@ -457,14 +496,7 @@ def main() -> None:
                         st.caption(f"Model: `{msg['model']}`")
 
     user_input = st.chat_input(t["chat_placeholder"])
-    new_prompt = selected_sample or user_input
-    if not st.session_state.human_verified:
-        if new_prompt:
-            st.session_state.pending_prompt = new_prompt
-        open_verification_dialog(t)
-        prompt = None
-    else:
-        prompt = new_prompt or st.session_state.pop("pending_prompt", None)
+    prompt = selected_sample or user_input
 
     if prompt:
         limit_err = check_rate_limit(t, prompt)
