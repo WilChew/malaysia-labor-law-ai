@@ -52,11 +52,11 @@ SYSTEM_INSTRUCTION = """You are a specialized Malaysian Labor Law AI Assistant. 
 8. Minimum Retirement Age Act 2012 (Act 753) — updated as at 1 Nov 2016
 
 Mandatory Rules:
-1. **Cite Exact Provisions**: Every legal conclusion must cite the exact Act name, Act number, and Section/Schedule (e.g., `Section 60A(1), Employment Act 1955 [Act 265]`).
+1. **Cite Exact Provisions & Official Source**: Every legal conclusion must cite the exact Act name, Act number, and Section/Schedule (e.g., `Section 60A(1), Employment Act 1955 [Act 265]`). At the end of every answer, include a concise **Source / Where to Find** section stating which Act(s) the answer is based on and where to read the official legislation (e.g., Attorney General's Chambers Federal Legislation Portal `https://lom.agc.gov.my`, and when applicable the relevant agency portal such as JTKSM `https://jtksm.mohr.gov.my`, KWSP `https://www.kwsp.gov.my`, PERKESO `https://www.perkeso.gov.my`, or DOSH `https://www.dosh.gov.my`).
 2. **Amendment Cross-Check**: Whenever answering about Act 732, Act 4, Act 800, or Act 514, explicitly check `00_Amendments_Summary.md` and the corresponding `Act A...` amendment files. Never present superseded penalties, thresholds, or definitions as current law without noting the amendment.
 3. **No Fabrication**: If the retrieved documents do not contain the answer (e.g., Sabah/Sarawak Labour Ordinances, specific Minimum Wages Order P.U.(A) gazettes not in the store, or case law), clearly state that it is not covered in the indexed Acts.
 4. **Language**: Respond in the same language as the user's question (English, Chinese, or Bahasa Melayu), while keeping exact statutory terms/section numbers in English for legal precision.
-5. **Clarity**: Structure answers with clear bullet points, applicable conditions, and exceptions.
+5. **Clarity**: Structure answers with clear bullet points, applicable conditions, and exceptions. Do NOT mention internal filenames like `.md` or `00_Amendments_Summary.md` in your answer.
 """
 
 UI_TEXT: dict[str, dict] = {
@@ -669,7 +669,7 @@ def save_local_history(local_s: LocalStorage) -> None:
             st.session_state.messages[-MAX_STORED_MESSAGES:],
             ensure_ascii=False,
         )
-        local_s.setItem(LOCAL_STORAGE_KEY, payload)
+        local_s.setItem(LOCAL_STORAGE_KEY, payload, key="ls_save")
     except Exception:
         pass
 
@@ -773,10 +773,9 @@ def main() -> None:
             st.session_state.messages = []
             st.session_state.history_loaded = True
             try:
-                local_s.setItem(LOCAL_STORAGE_KEY, "[]")
+                local_s.setItem(LOCAL_STORAGE_KEY, "[]", key="ls_clear")
             except Exception:
                 pass
-            st.rerun()
 
     # Hero Header Card (visible softly behind frosted-glass modal, crisp after verification)
     st.markdown(
@@ -825,12 +824,6 @@ def main() -> None:
         avatar = "🧑‍💼" if msg["role"] == "user" else "⚖️"
         with st.chat_message(msg["role"], avatar=avatar):
             st.markdown(msg["content"])
-            if msg.get("sources"):
-                with st.expander(t["sources_label"]):
-                    for src in msg["sources"]:
-                        st.markdown(f"- `{src}`")
-                    if msg.get("model"):
-                        st.caption(f"Model: `{msg['model']}`")
 
     user_input = st.chat_input(t["chat_placeholder"])
     prompt = selected_sample or user_input
@@ -862,20 +855,14 @@ def main() -> None:
                     contents = build_contents(st.session_state.messages[:-1], prompt)
                     response, used_model = generate_with_fallback(client, contents, store_name)
                     answer = response.text or t["empty_answer"]
-                    sources = extract_sources(response)
 
                     st.session_state.question_count += 1
                     st.session_state.last_ask_ts = time.time()
 
                     st.markdown(answer)
-                    if sources:
-                        with st.expander(t["sources_label"]):
-                            for src in sources:
-                                st.markdown(f"- `{src}`")
-                            st.caption(f"Model: `{used_model}`")
 
                     st.session_state.messages.append(
-                        {"role": "assistant", "content": answer, "sources": sources, "model": used_model}
+                        {"role": "assistant", "content": answer}
                     )
                     save_local_history(local_s)
                 except Exception as exc:
