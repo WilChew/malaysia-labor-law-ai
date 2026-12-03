@@ -84,7 +84,8 @@ UI_TEXT: dict[str, dict] = {
 - Act A1725 & A1796 (EIS 2024/2026)
 """,
         "disclaimer": "**Disclaimer**: For statutory reference and informational purposes only. This does not constitute formal legal advice. Please consult a qualified Malaysian lawyer or JTKSM for specific disputes.",
-        "clear_btn": "🗑️ Clear Chat History",
+        "clear_btn": "🗑️ Clear",
+        "quota_pill": "24h Quota: {rem} / {limit}",
         "saved_hint": "💾 Chat history is saved locally in your browser",
         "missing_config": "Missing `GEMINI_API_KEY` or `FILE_SEARCH_STORE_NAME`. Please configure them in Streamlit Secrets or environment variables.",
         "sample_header": "#### 💡 Quick Questions",
@@ -137,7 +138,8 @@ UI_TEXT: dict[str, dict] = {
 - Act A1725 & A1796 (EIS 2024/2026)
 """,
         "disclaimer": "**免责声明**：本工具仅供法律条文检索与学习参考，不构成正式法律意见。具体劳资争议或合规决策，请咨询马来西亚执业律师或劳工局（JTKSM）。",
-        "clear_btn": "🗑️ 清空本地聊天记录",
+        "clear_btn": "🗑️ 清空对话",
+        "quota_pill": "24h 剩余: {rem} / {limit}",
         "saved_hint": "💾 聊天记录已自动保存在您的浏览器本地，刷新可继续对话",
         "missing_config": "尚未配置 `GEMINI_API_KEY` 或 `FILE_SEARCH_STORE_NAME`。请在 Streamlit Secrets 或环境变量中配置后刷新。",
         "sample_header": "#### 💡 试试这样问",
@@ -190,7 +192,8 @@ UI_TEXT: dict[str, dict] = {
 - Akta A1725 & A1796 (Pindaan SIP/EIS 2024/2026)
 """,
         "disclaimer": "**Penafian**: Untuk tujuan rujukan perundangan dan maklumat sahaja. Ia bukan nasihat guaman rasmi. Sila rujuk peguam bertauliah atau JTKSM untuk pertikaian khusus.",
-        "clear_btn": "🗑️ Padam Sejarah Perbualan",
+        "clear_btn": "🗑️ Padam",
+        "quota_pill": "Baki 24j: {rem} / {limit}",
         "saved_hint": "💾 Sejarah perbualan disimpan secara tempatan dalam pelayar anda",
         "missing_config": "`GEMINI_API_KEY` atau `FILE_SEARCH_STORE_NAME` belum ditetapkan dalam Streamlit Secrets atau pembolehubah persekitaran.",
         "sample_header": "#### 💡 Soalan Pantas",
@@ -223,52 +226,99 @@ UI_TEXT: dict[str, dict] = {
 
 
 def inject_custom_css() -> None:
-    """Apply modern chat layout styling and frosted-glass modal backdrop."""
+    """Apply modern SaaS chat UI styling and frosted-glass modal backdrop."""
     st.markdown(
         """
         <style>
-        /* Clean container spacing */
-        .block-container {
-            padding-top: 2rem !important;
-            padding-bottom: 3rem !important;
-            max-width: 820px !important;
+        :root {
+            --accent: #6366f1;
+            --accent-soft: rgba(99, 102, 241, 0.14);
+            --accent-border: rgba(99, 102, 241, 0.35);
+            --surface-card: rgba(30, 41, 59, 0.55);
+            --border-subtle: rgba(148, 163, 184, 0.18);
+            --text-muted: #94a3b8;
         }
-        /* Header card */
+        /* Clean centered layout */
+        .block-container {
+            padding-top: 1.5rem !important;
+            padding-bottom: 3rem !important;
+            max-width: 860px !important;
+        }
+        /* Sleek quota pill */
+        .quota-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 6px 13px;
+            border-radius: 999px;
+            background: var(--accent-soft);
+            border: 1px solid var(--accent-border);
+            color: #c7d2fe;
+            font-size: 0.83rem;
+            font-weight: 500;
+            white-space: nowrap;
+        }
+        .quota-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #22c55e;
+            display: inline-block;
+        }
+        /* Hero header card */
         .hero-card {
-            background: linear-gradient(135deg, rgba(30, 41, 59, 0.72), rgba(15, 23, 42, 0.85));
-            border: 1px solid rgba(148, 163, 184, 0.22);
+            background: linear-gradient(135deg, rgba(30, 41, 59, 0.82) 0%, rgba(15, 23, 42, 0.94) 100%);
+            border: 1px solid var(--border-subtle);
+            border-left: 4px solid var(--accent);
             border-radius: 16px;
-            padding: 1.25rem 1.4rem;
-            margin-bottom: 1rem;
+            padding: 1.25rem 1.5rem;
+            margin: 0.5rem 0 1.25rem 0;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
         }
         .hero-card h1 {
-            font-size: 1.65rem !important;
+            font-size: 1.55rem !important;
+            font-weight: 700 !important;
+            letter-spacing: -0.01em;
             margin: 0 0 0.35rem 0 !important;
             line-height: 1.3 !important;
         }
         .hero-card p {
             margin: 0 !important;
-            opacity: 0.82;
-            font-size: 0.92rem;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            line-height: 1.5;
         }
-        /* Chat bubbles */
+        /* Distinct User vs Assistant chat bubbles */
         [data-testid="stChatMessage"] {
-            border: 1px solid rgba(148, 163, 184, 0.16);
-            border-radius: 14px;
-            padding: 0.9rem 1.1rem;
-            margin-bottom: 0.75rem;
-            background-color: rgba(30, 41, 59, 0.35);
+            border-radius: 16px;
+            padding: 1rem 1.2rem;
+            margin-bottom: 0.85rem;
+            border: 1px solid var(--border-subtle);
+            background: var(--surface-card);
+            line-height: 1.65;
         }
-        /* Sample question buttons */
+        [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
+            background: rgba(99, 102, 241, 0.11);
+            border-color: rgba(99, 102, 241, 0.28);
+        }
+        /* Wrap sample question text cleanly without truncation */
         .stButton > button {
             border-radius: 12px !important;
+            padding: 0.7rem 0.95rem !important;
+            min-height: 44px;
+            border: 1px solid var(--border-subtle) !important;
+            background: rgba(30, 41, 59, 0.45) !important;
+            transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.15s ease;
+        }
+        .stButton > button p {
+            white-space: normal !important;
             text-align: left !important;
-            padding: 0.65rem 0.9rem !important;
-            border: 1px solid rgba(148, 163, 184, 0.24) !important;
-            transition: border-color 0.2s ease, transform 0.15s ease;
+            line-height: 1.45 !important;
+            font-size: 0.88rem !important;
         }
         .stButton > button:hover {
-            border-color: rgba(248, 113, 113, 0.7) !important;
+            border-color: var(--accent) !important;
+            background: rgba(99, 102, 241, 0.14) !important;
             transform: translateY(-1px);
         }
         /* Frosted-glass transparent modal backdrop & centered non-dismissible dialog */
@@ -632,22 +682,36 @@ def main() -> None:
     lang = st.session_state.ui_lang
     t = UI_TEXT[lang]
 
-    # Top bar: Language switcher + 24h Quota badge
-    top_col1, top_col2 = st.columns([1.4, 1.0], vertical_alignment="center")
+    def render_quota_pill(rem: int, limit: int) -> str:
+        return (
+            f'<div class="quota-pill"><span class="quota-dot"></span>'
+            f'{t["quota_pill"].format(rem=rem, limit=limit)}</div>'
+        )
+
+    # Top bar: Language switcher | Quota pill | Top-right Clear Chat button
+    top_col1, top_col2, top_col3 = st.columns([2.1, 1.15, 0.85], vertical_alignment="center")
     with top_col1:
-        lang = st.radio(
-            "Language / 语言 / Bahasa",
+        lang = st.segmented_control(
+            "Language",
             options=["English", "中文", "Bahasa Melayu"],
-            index=["English", "中文", "Bahasa Melayu"].index(st.session_state.ui_lang),
-            horizontal=True,
+            default=st.session_state.ui_lang,
             key="main_lang",
             label_visibility="collapsed",
-        )
+        ) or st.session_state.ui_lang
         st.session_state.ui_lang = lang
         t = UI_TEXT[lang]
     with top_col2:
         quota_placeholder = st.empty()
-        quota_placeholder.info(t["quota_badge"].format(rem=rem_24h, limit=limit_24h))
+        quota_placeholder.markdown(render_quota_pill(rem_24h, limit_24h), unsafe_allow_html=True)
+    with top_col3:
+        if st.button(t["clear_btn"], key="top_clear_btn", use_container_width=True):
+            st.session_state.messages = []
+            st.session_state.history_loaded = True
+            try:
+                local_s.setItem(LOCAL_STORAGE_KEY, "[]")
+            except Exception:
+                pass
+            st.rerun()
 
     # Hero Header Card (visible softly behind frosted-glass modal, crisp after verification)
     st.markdown(
@@ -665,21 +729,13 @@ def main() -> None:
 
     with st.sidebar:
         sidebar_quota_placeholder = st.empty()
-        sidebar_quota_placeholder.info(t["quota_badge"].format(rem=rem_24h, limit=limit_24h))
+        sidebar_quota_placeholder.markdown(render_quota_pill(rem_24h, limit_24h), unsafe_allow_html=True)
         st.caption(t["saved_hint"])
+        st.divider()
         st.header(t["sidebar_scope_header"])
         st.markdown(t["sidebar_scope_body"])
         st.divider()
         st.warning(t["disclaimer"])
-        if st.button(t["clear_btn"], use_container_width=True):
-            st.session_state.messages = []
-            st.session_state.history_loaded = True
-            try:
-                local_s.setItem(LOCAL_STORAGE_KEY, "[]")
-            except Exception:
-                pass
-            st.rerun()
-        st.divider()
         st.markdown(t["contact"])
 
     if not api_key or not store_name:
@@ -687,15 +743,18 @@ def main() -> None:
         st.stop()
 
     selected_sample: str | None = None
+    samples_placeholder = st.empty()
     if not st.session_state.messages:
-        st.markdown(t["sample_header"])
-        cols = st.columns(2)
-        for idx, q in enumerate(t["samples"]):
-            if cols[idx % 2].button(q, key=f"sample_{lang}_{idx}", use_container_width=True):
-                selected_sample = q
+        with samples_placeholder.container():
+            st.markdown(t["sample_header"])
+            cols = st.columns(2)
+            for idx, q in enumerate(t["samples"]):
+                if cols[idx % 2].button(q, key=f"sample_{lang}_{idx}", use_container_width=True):
+                    selected_sample = q
 
     for msg in st.session_state.messages:
-        with st.chat_message(msg["role"]):
+        avatar = "🧑‍💼" if msg["role"] == "user" else "⚖️"
+        with st.chat_message(msg["role"], avatar=avatar):
             st.markdown(msg["content"])
             if msg.get("sources"):
                 with st.expander(t["sources_label"]):
@@ -713,20 +772,21 @@ def main() -> None:
         return
 
     if prompt:
+        samples_placeholder.empty()
         limit_err = check_rate_limit(t, prompt, client_id)
         if limit_err:
             st.warning(limit_err)
             st.stop()
 
         rem_after, limit_after = limiter.get_remaining_24h(client_id)
-        quota_placeholder.info(t["quota_badge"].format(rem=rem_after, limit=limit_after))
-        sidebar_quota_placeholder.info(t["quota_badge"].format(rem=rem_after, limit=limit_after))
+        quota_placeholder.markdown(render_quota_pill(rem_after, limit_after), unsafe_allow_html=True)
+        sidebar_quota_placeholder.markdown(render_quota_pill(rem_after, limit_after), unsafe_allow_html=True)
 
         st.session_state.messages.append({"role": "user", "content": prompt})
-        with st.chat_message("user"):
+        with st.chat_message("user", avatar="🧑‍💼"):
             st.markdown(prompt)
 
-        with st.chat_message("assistant"):
+        with st.chat_message("assistant", avatar="⚖️"):
             with st.spinner(t["spinner_text"]):
                 try:
                     client = get_genai_client(api_key)
