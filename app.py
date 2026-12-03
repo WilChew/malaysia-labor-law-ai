@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections import deque
 from datetime import datetime, timezone, timedelta
+import hashlib
 import os
 import random
 import threading
@@ -24,6 +25,8 @@ DEFAULT_MODELS = [
 ]
 COOLDOWN_SECONDS = 10
 MAX_QUESTIONS_PER_SESSION = 15
+PER_CLIENT_MAX_24H = 15
+PER_CLIENT_WINDOW_SECONDS = 86400
 MAX_INPUT_CHARS = 500
 GLOBAL_MAX_RPM = 10
 GLOBAL_MAX_RPD = 400
@@ -90,6 +93,8 @@ UI_TEXT: dict[str, dict] = {
         "too_long": f"Question is too long (max {MAX_INPUT_CHARS} characters). Please shorten it.",
         "global_rpm": "Too many users asking at the moment. Please retry in {wait}s.",
         "global_rpd": "Daily service quota has been reached. Please try again tomorrow.",
+        "client_limit_reached": f"Your IP/device has reached the 24-hour limit ({PER_CLIENT_MAX_24H} questions). Please try again later.",
+        "quota_badge": "📊 Remaining quota (24h): **{rem} / {limit}**",
         "captcha_title": "🔒 Verification",
         "captcha_prompt": "Please complete this quick verification before starting the chat.\n\nSolve: **{a} + {b} = ?**",
         "captcha_placeholder": "Enter the answer",
@@ -139,6 +144,8 @@ UI_TEXT: dict[str, dict] = {
         "too_long": f"问题字数过长（最多 {MAX_INPUT_CHARS} 字），请精简后再提问。",
         "global_rpm": "当前咨询人数较多，请等待 {wait} 秒后再试。",
         "global_rpd": "今日全站免费问答额度已达上限，请明天再试。",
+        "client_limit_reached": f"您当前的 IP/设备在 24 小时内已达到 {PER_CLIENT_MAX_24H} 次提问上限，请稍后再试。",
+        "quota_badge": "📊 24 小时剩余提问次数：**{rem} / {limit}**",
         "captcha_title": "🔒 人机验证",
         "captcha_prompt": "请先完成以下人机验证，验证后方可开始聊天。\n\n请计算：**{a} + {b} = ?**",
         "captcha_placeholder": "请输入计算结果",
@@ -188,6 +195,8 @@ UI_TEXT: dict[str, dict] = {
         "too_long": f"Soalan terlalu panjang (maksimum {MAX_INPUT_CHARS} aksara). Sila ringkaskan.",
         "global_rpm": "Terlalu ramai pengguna bertanya buat masa ini. Sila cuba lagi dalam {wait} saat.",
         "global_rpd": "Had kuota harian perkhidmatan telah dicapai. Sila cuba lagi esok.",
+        "client_limit_reached": f"IP/peranti anda telah mencapai had 24 jam ({PER_CLIENT_MAX_24H} soalan). Sila cuba lagi nanti.",
+        "quota_badge": "📊 Baki had soalan (24 jam): **{rem} / {limit}**",
         "captcha_title": "🔒 Pengesahan",
         "captcha_prompt": "Sila lengkapkan pengesahan ringkas ini sebelum memulakan perbualan.\n\nKira: **{a} + {b} = ?**",
         "captcha_placeholder": "Masukkan jawapan",
@@ -308,22 +317,61 @@ def generate_with_fallback(
     raise last_exc
 
 
-class GlobalRateLimiter:
-    """Thread-safe server-wide RPM & RPD limiter shared across all sessions."""
+def get_client_id() -> str:
+    """Identify caller by IP address (or browser fingerprint fallback)."""
+    try:
+        ip = getattr(st.context, "ip_address", None)
+        if ip:
+            return f"ip:{ip}"
+    except Exception:
+        pass
+    try:
+        headers = st.context.headers
+        xff = headers.get("X-Forwarded-For") or headers.get("x-forwarded-for")
+        if xff:
+            return f"ip:{xff.split(',')[0].strip()}"
+        real_ip = headers.get("X-Real-Ip") or headers.get("x-real-ip")
+        if real_ip:
+            return f"ip:{real_ip.strip()}"
+        ua = headers.get("User-Agent") or headers.get("user-agent") or ""
+        lang = headers.get("Accept-Language") or headers.get("accept-language") or ""
+        fp = hashlib.sha256(f"{ua}|{lang}".encode("utf-8")).hexdigest()[:16]
+        return f"fp:{fp}"
+    except Exception:
+        return "fp:unknown"
 
-    def __init__(self, max_rpm: int, max_rpd: int) -> None:
+
+class GlobalRateLimiter:
+    """Thread-safe server-wide RPM, RPD, and per-IP/device 24h limiter."""
+
+    def __init__(self, max_rpm: int, max_rpd: int, max_client_24h: int) -> None:
         self.max_rpm = max_rpm
         self.max_rpd = max_rpd
+        self.max_client_24h = max_client_24h
         self._lock = threading.Lock()
         self._minute_window: deque[float] = deque()
         self._day_str: str = self._today()
         self._day_count: int = 0
+        self._client_windows: dict[str, deque[float]] = {}
 
     @staticmethod
     def _today() -> str:
         return datetime.now(MYT).strftime("%Y-%m-%d")
 
-    def check_and_consume(self, t: dict) -> str | None:
+    def _prune_client(self, client_id: str, now: float) -> deque[float]:
+        q = self._client_windows.setdefault(client_id, deque())
+        while q and now - q[0] >= PER_CLIENT_WINDOW_SECONDS:
+            q.popleft()
+        return q
+
+    def get_remaining_24h(self, client_id: str) -> tuple[int, int]:
+        now = time.time()
+        with self._lock:
+            q = self._prune_client(client_id, now)
+            used = len(q)
+            return max(0, self.max_client_24h - used), self.max_client_24h
+
+    def check_and_consume(self, client_id: str, t: dict) -> str | None:
         now = time.time()
         with self._lock:
             today = self._today()
@@ -334,6 +382,10 @@ class GlobalRateLimiter:
             if self._day_count >= self.max_rpd:
                 return t["global_rpd"]
 
+            client_q = self._prune_client(client_id, now)
+            if len(client_q) >= self.max_client_24h:
+                return t["client_limit_reached"]
+
             while self._minute_window and now - self._minute_window[0] >= 60.0:
                 self._minute_window.popleft()
 
@@ -343,16 +395,21 @@ class GlobalRateLimiter:
 
             self._minute_window.append(now)
             self._day_count += 1
+            client_q.append(now)
             return None
 
 
 @st.cache_resource
 def get_global_limiter() -> GlobalRateLimiter:
-    return GlobalRateLimiter(max_rpm=GLOBAL_MAX_RPM, max_rpd=GLOBAL_MAX_RPD)
+    return GlobalRateLimiter(
+        max_rpm=GLOBAL_MAX_RPM,
+        max_rpd=GLOBAL_MAX_RPD,
+        max_client_24h=PER_CLIENT_MAX_24H,
+    )
 
 
-def check_rate_limit(t: dict, prompt: str) -> str | None:
-    """Enforce input length (TPM), per-session cooldown/cap, and global RPM/RPD."""
+def check_rate_limit(t: dict, prompt: str, client_id: str) -> str | None:
+    """Enforce input length (TPM), per-session cooldown, per-IP 24h cap, and global RPM/RPD."""
     if len(prompt.strip()) > MAX_INPUT_CHARS:
         return t["too_long"]
 
@@ -366,7 +423,7 @@ def check_rate_limit(t: dict, prompt: str) -> str | None:
         wait = int(COOLDOWN_SECONDS - elapsed) + 1
         return t["cooldown_msg"].format(wait=wait)
 
-    return get_global_limiter().check_and_consume(t)
+    return get_global_limiter().check_and_consume(client_id, t)
 
 
 @st.dialog("🔒 Verification / 验证 / Pengesahan", dismissible=False)
@@ -461,10 +518,17 @@ def main() -> None:
     st.title(t["title"])
     st.caption(t["caption"])
 
+    client_id = get_client_id()
+    limiter = get_global_limiter()
+    rem_24h, limit_24h = limiter.get_remaining_24h(client_id)
+    quota_placeholder = st.empty()
+    quota_placeholder.info(t["quota_badge"].format(rem=rem_24h, limit=limit_24h))
+
     api_key = get_config("GEMINI_API_KEY")
     store_name = get_config("FILE_SEARCH_STORE_NAME")
 
     with st.sidebar:
+        st.info(t["quota_badge"].format(rem=rem_24h, limit=limit_24h))
         st.header(t["sidebar_scope_header"])
         st.markdown(t["sidebar_scope_body"])
         st.divider()
@@ -506,10 +570,13 @@ def main() -> None:
     prompt = selected_sample or user_input
 
     if prompt:
-        limit_err = check_rate_limit(t, prompt)
+        limit_err = check_rate_limit(t, prompt, client_id)
         if limit_err:
             st.warning(limit_err)
             st.stop()
+
+        rem_after, limit_after = limiter.get_remaining_24h(client_id)
+        quota_placeholder.info(t["quota_badge"].format(rem=rem_after, limit=limit_after))
 
         st.session_state.messages.append({"role": "user", "content": prompt})
         with st.chat_message("user"):
