@@ -6,7 +6,9 @@
       "search_keyword": "Employment (Amendment)",
       "title_prefix": "EMPLOYMENT (AMENDMENT) ACT",
       "latest_amendment_num": 1651,
-      "known_amendments": ["A1651"]
+      "known_amendments": [
+        "A1651"
+      ]
     },
     {
       "principal_act": "Act 177",
@@ -14,7 +16,9 @@
       "search_keyword": "Industrial Relations (Amendment)",
       "title_prefix": "INDUSTRIAL RELATIONS (AMENDMENT) ACT",
       "latest_amendment_num": 1615,
-      "known_amendments": ["A1615"]
+      "known_amendments": [
+        "A1615"
+      ]
     },
     {
       "principal_act": "Act 732",
@@ -22,7 +26,9 @@
       "search_keyword": "National Wages Consultative Council (Amendment)",
       "title_prefix": "NATIONAL WAGES CONSULTATIVE COUNCIL (AMENDMENT) ACT",
       "latest_amendment_num": 1748,
-      "known_amendments": ["A1748"]
+      "known_amendments": [
+        "A1748"
+      ]
     },
     {
       "principal_act": "Act 452",
@@ -30,7 +36,9 @@
       "search_keyword": "Employees Provident Fund (Amendment)",
       "title_prefix": "EMPLOYEES PROVIDENT FUND (AMENDMENT) ACT",
       "latest_amendment_num": 1760,
-      "known_amendments": ["A1760"]
+      "known_amendments": [
+        "A1760"
+      ]
     },
     {
       "principal_act": "Act 4",
@@ -38,7 +46,9 @@
       "search_keyword": "Social Security (Amendment)",
       "title_prefix": "EMPLOYEES' SOCIAL SECURITY (AMENDMENT) ACT",
       "latest_amendment_num": 1788,
-      "known_amendments": ["A1788"]
+      "known_amendments": [
+        "A1788"
+      ]
     },
     {
       "principal_act": "Act 800",
@@ -46,7 +56,10 @@
       "search_keyword": "Employment Insurance System (Amendment)",
       "title_prefix": "EMPLOYMENT INSURANCE SYSTEM (AMENDMENT) ACT",
       "latest_amendment_num": 1796,
-      "known_amendments": ["A1725", "A1796"]
+      "known_amendments": [
+        "A1725",
+        "A1796"
+      ]
     },
     {
       "principal_act": "Act 514",
@@ -54,7 +67,9 @@
       "search_keyword": "Occupational Safety and Health (Amendment)",
       "title_prefix": "OCCUPATIONAL SAFETY AND HEALTH (AMENDMENT) ACT",
       "latest_amendment_num": 1648,
-      "known_amendments": ["A1648"]
+      "known_amendments": [
+        "A1648"
+      ]
     },
     {
       "principal_act": "Act 753",
@@ -65,5 +80,5 @@
       "known_amendments": []
     }
   ],
-  "last_checked_utc": null
+  "last_checked_utc": "2026-12-07T02:02:14Z"
 }
