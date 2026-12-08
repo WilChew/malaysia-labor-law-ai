@@ -52,6 +52,12 @@ def normalize_title(text: str) -> str:
     return re.sub(r"\s+", " ", text.replace("’", "'").replace("‘", "'")).strip().upper()
 
 
+def sanitize_filename(text: str, max_len: int = 80) -> str:
+    """Strip newlines, control chars, and invalid path characters for safe filenames & HTTP headers."""
+    cleaned = re.sub(r'[\x00-\x1f\\/:*?"<>|]+', " ", text)
+    return re.sub(r"\s+", " ", cleaned).strip()[:max_len].strip()
+
+
 def parse_act_number(act_cell: str) -> tuple[str, int] | None:
     """Extract ('A1805', 1805) from a cell like 'Act A1805' or 'A1805'."""
     m = re.search(r"A(\d+)", act_cell.upper())
@@ -161,7 +167,7 @@ def scan_amendments(page, laws: list[dict], api_key: str, store_name: str, dry_r
                 print(f"  -> No download link found for {act_code}, skipping.")
                 continue
 
-            safe_title = re.sub(r'[\\/:*?"<>|]+', "", title_text).strip()
+            safe_title = sanitize_filename(title_text, max_len=100)
             md_filename = f"Act {act_code} - {safe_title}.md"
             download_clean_and_upload(
                 page=page,
@@ -232,8 +238,8 @@ def scan_pua(page, watches: list[dict], api_key: str, store_name: str, dry_run: 
                 print(f"  -> No download link found for {pu_code}, skipping.")
                 continue
 
-            safe_pu = re.sub(r'[\\/:*?"<>|]+', "-", pu_code).strip()
-            safe_title = re.sub(r'[\\/:*?"<>|]+', "", title_text).strip()[:80]
+            safe_pu = sanitize_filename(pu_code.replace("/", "-"), max_len=30)
+            safe_title = sanitize_filename(title_text, max_len=80)
             md_filename = f"{safe_pu} - {safe_title}.md"
             download_clean_and_upload(
                 page=page,
