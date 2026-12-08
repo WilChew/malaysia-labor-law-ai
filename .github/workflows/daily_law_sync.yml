@@ -2,8 +2,8 @@ name: Daily Malaysian Labor Law Sync
 
 on:
   schedule:
-    # Runs daily at 02:00 AM Malaysia Time (18:00 UTC)
-    - cron: "0 18 * * *"
+    # Runs daily at 03:23 AM Malaysia Time (19:23 UTC, off-peak)
+    - cron: "23 19 * * *"
   workflow_dispatch:
 
 permissions:
