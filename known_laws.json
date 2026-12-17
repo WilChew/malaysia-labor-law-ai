@@ -115,7 +115,10 @@
       "known_pua": [
         "P.U.(A) 206/2026",
         "P.U.(A) 205/2026",
-        "P.U.(A) 143/2026"
+        "P.U.(A) 143/2026",
+        "P.U.(A) 419/2026",
+        "P.U.(A) 417/2026",
+        "P.U.(A) 416/2026"
       ]
     },
     {
@@ -124,7 +127,8 @@
       "title_contains": "EMPLOYMENT INSURANCE SYSTEM",
       "min_year": 2026,
       "known_pua": [
-        "P.U.(A) 346/2026"
+        "P.U.(A) 346/2026",
+        "P.U.(A) 418/2026"
       ]
     },
     {
@@ -144,5 +148,5 @@
       "known_pua": []
     }
   ],
-  "last_checked_utc": "2026-12-17T00:58:44Z"
+  "last_checked_utc": "2026-12-17T22:53:31Z"
 }
